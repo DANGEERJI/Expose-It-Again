@@ -2,9 +2,9 @@ spring:
   application:
     name: ExposeIT
   datasource:
-    url: jdbc:postgresql://localhost:5432/ExposeIT
-    username: Sarthak
-    password: 12345678
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     database: postgresql
@@ -16,11 +16,19 @@ spring:
       hibernate:
         format_sql: true
   elasticsearch:
-    uris: https://exposeit-c3185a.es.asia-south1.gcp.elastic.cloud:443
-    api-key: WlpVRmpKNEJxVU16Tk1QaHFDXzk6cjBaR1hQeW03dnVuYlA2aGJxSDltUQ==
+    uris: ${SPRING_ELASTICSEARCH_URIS:http://elasticsearch:9200}
 
 application:
   security:
     jwt: ";w{28etjQiiJ.Q--Gu42fU=;D}xa]>BLYpBP(HnUw/}"
     jwt-expiration: 900000  #15 mins
     refresh-expiration: 1296000000 #15 days
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always

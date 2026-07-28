@@ -17,9 +17,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@Document(indexName = "posts")
-@Setting(settingPath = "elasticsearch/settings.json")
-@Mapping(mappingPath = "elasticsearch/mappings.json")
+@Document(indexName = "posts", createIndex = true)
 public class PostDocument {
     @Id
     private UUID id;
