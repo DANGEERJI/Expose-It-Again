@@ -20,6 +20,11 @@ interface PostResponse {
   createdAt?: string;
 }
 
+interface LikeStatusResponse {
+  liked: boolean;
+  likeCount: number;
+}
+
 type FeedMode = "trending" | "nearby" | "filter" | "search";
 
 const CATEGORIES = [
@@ -70,6 +75,58 @@ function PostCard({ post }: { post: PostResponse }) {
   const [expanded, setExpanded] = useState(false);
   const isLong = post.description.length > 160;
 
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(post.likes ?? 0);
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [likeStatusLoaded, setLikeStatusLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await api.get<LikeStatusResponse>(`/posts/${post.id}/likes/status`);
+        if (!cancelled) {
+          setLiked(data.liked);
+          setLikeCount(data.likeCount);
+        }
+      } catch {
+        // Not fatal — fall back to the count from the feed response and let
+        // the user toggle from an "unliked" assumption.
+      } finally {
+        if (!cancelled) setLikeStatusLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id]);
+
+  const toggleLike = async () => {
+    if (likeBusy) return;
+    setLikeBusy(true);
+
+    const wasLiked = liked;
+    const prevCount = likeCount;
+
+    // Optimistic update
+    setLiked(!wasLiked);
+    setLikeCount(wasLiked ? prevCount - 1 : prevCount + 1);
+
+    try {
+      if (wasLiked) {
+        await api.delete(`/posts/${post.id}/likes`);
+      } else {
+        await api.post(`/posts/${post.id}/likes`);
+      }
+    } catch {
+      // Roll back on failure
+      setLiked(wasLiked);
+      setLikeCount(prevCount);
+    } finally {
+      setLikeBusy(false);
+    }
+  };
+
   return (
     <article className="group relative bg-white border border-gray-100 rounded-2xl p-5 hover:border-indigo-200 hover:shadow-lg transition-all duration-200">
       <span className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full bg-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -99,9 +156,19 @@ function PostCard({ post }: { post: PostResponse }) {
           {post.createdAt && <span>{timeAgo(post.createdAt)}</span>}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-bold text-indigo-600 tabular-nums bg-indigo-50 px-2 py-1 rounded-md">
-            ⇧ {post.likes?.toLocaleString() ?? 0}
-          </span>
+          <button
+            onClick={toggleLike}
+            disabled={likeBusy || !likeStatusLoaded}
+            aria-pressed={liked}
+            className={`flex items-center gap-1.5 font-bold tabular-nums px-2.5 py-1 rounded-md border transition disabled:opacity-60 ${
+              liked
+                ? "bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700"
+                : "bg-indigo-50 text-indigo-600 border-transparent hover:bg-indigo-100"
+            }`}
+          >
+            <span>{liked ? "▲" : "⇧"}</span>
+            {likeCount.toLocaleString()}
+          </button>
         </div>
       </div>
     </article>

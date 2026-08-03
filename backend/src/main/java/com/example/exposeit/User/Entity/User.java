@@ -47,8 +47,7 @@ public class User implements UserDetails {
 
 //    @Enumerated(EnumType.STRING)
 //    private AccountStatus status;
-
-    @Column
+    @Column(columnDefinition = "TEXT")
     private String bio;
 
     @CreationTimestamp

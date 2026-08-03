@@ -118,7 +118,7 @@ public class PostService {
                 .longitude(post.getLongitude())
                 .mediaFiles(post.getMediaFiles())
                 .categories(post.getCategories())
-                .author(post.getAuthor().getUsername())
+                .authorName(post.getAuthor().getUsername())
                 .createdAt(post.getCreatedAt())
                 .likes(post.getLikes())
                 .build();
@@ -135,7 +135,7 @@ public class PostService {
                 .categories(doc.getCategories().stream()
                         .map(PostCategory::valueOf)
                         .collect(Collectors.toSet()))
-                .author(doc.getAuthorName())
+                .authorName(doc.getAuthorName())
                 .createdAt(Instant.ofEpochMilli(doc.getCreatedAtEpoch()))
                 .likes(doc.getLikes())
                 .build();

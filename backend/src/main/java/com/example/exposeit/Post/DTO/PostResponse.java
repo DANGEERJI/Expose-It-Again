@@ -18,7 +18,7 @@ public class PostResponse {
     private Double longitude;
     private List<String> mediaFiles;
     private Set<PostCategory> categories;
-    private String author;
+    private String authorName;
     private Instant createdAt;
     private Integer likes;
 }

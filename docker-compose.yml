@@ -53,6 +53,57 @@ services:
     networks:
       - exposeit-network
 
+  redis:
+    image: redis:8-alpine
+    container_name: exposeit-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    networks:
+      - exposeit-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:4.0.0
+    container_name: exposeit-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker, controller
+
+      KAFKA_LISTENERS: PLAINTEXT://:9092, CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENER: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT, PLAINTEXT:PLAINTEXT
+
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    networks:
+      - exposeit-network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   backend:
     build:
       context: ./backend
@@ -65,11 +116,18 @@ services:
         condition: service_healthy
       elasticsearch:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/exposeit_database
-      SPRING_DATASOURCE_USERNAME: exposeit_user_hakim                           #same as the above postgres continer
-      SPRING_DATASOURCE_PASSWORD: hakim_op_in_the_chat                          #same as the above postgres continer
+      SPRING_DATASOURCE_USERNAME: exposeit_user_hakim                           #same as the above postgres container
+      SPRING_DATASOURCE_PASSWORD: hakim_op_in_the_chat                          #same as the above postgres container
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     networks:
       - exposeit-network
     healthcheck:
@@ -97,6 +155,8 @@ services:
 volumes:
   pgdata:
   esdata:
+  redisdata:
+  kafkadata:
 
 
 networks:
