@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import api from "../../lib/axios";
+import CommentsSection from "../../components/CommentsSection";
 
 const MapPicker = dynamic(() => import("../../components/MapPicker"), { ssr: false });
 
@@ -15,6 +17,7 @@ interface PostResponse {
   latitude: number;
   longitude: number;
   likes: number;
+  commentCount?: number;
   categories?: Category[];
   mediaFiles?: string[];
   createdAt?: string;
@@ -71,7 +74,15 @@ function CategoryPill({ cat }: { cat: string }) {
   );
 }
 
-function PostCard({ post }: { post: PostResponse }) {
+function PostCard({
+  post,
+  currentUsername,
+  onToast,
+}: {
+  post: PostResponse;
+  currentUsername: string;
+  onToast: (msg: string, kind?: "ok" | "err") => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const isLong = post.description.length > 160;
 
@@ -79,6 +90,7 @@ function PostCard({ post }: { post: PostResponse }) {
   const [likeCount, setLikeCount] = useState(post.likes ?? 0);
   const [likeBusy, setLikeBusy] = useState(false);
   const [likeStatusLoaded, setLikeStatusLoaded] = useState(false);
+  const [showComments, setShowComments] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,6 +169,22 @@ function PostCard({ post }: { post: PostResponse }) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
+            onClick={() => setShowComments((v) => !v)}
+            aria-expanded={showComments}
+            className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md border transition ${
+              showComments
+                ? "bg-gray-900 text-white border-gray-900"
+                : "bg-gray-100 text-gray-700 border-transparent hover:bg-gray-200"
+            }`}
+          >
+            <span>💬</span>
+            <span>
+              {post.commentCount && post.commentCount > 0 ? `${post.commentCount} ` : ""}
+              {showComments ? "Hide" : "Comments"}
+            </span>
+          </button>
+
+          <button
             onClick={toggleLike}
             disabled={likeBusy || !likeStatusLoaded}
             aria-pressed={liked}
@@ -171,13 +199,42 @@ function PostCard({ post }: { post: PostResponse }) {
           </button>
         </div>
       </div>
+
+      {showComments && (
+        <CommentsSection
+          postId={post.id}
+          currentUsername={currentUsername}
+          onToast={onToast}
+        />
+      )}
     </article>
   );
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
+  const router = useRouter();
+  const [currentUsername, setCurrentUsername] = useState("");
   const [location, setLocation] = useState({ lat: 30.7699, lon: 76.5756 });
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("exposeit_username");
+      if (stored) setCurrentUsername(stored);
+    }
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Proceed with local logout regardless
+    }
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("exposeit_username");
+    }
+    router.push("/login");
+  };
 
   const [feedMode, setFeedMode] = useState<FeedMode>("trending");
   const [feed, setFeed] = useState<PostResponse[]>([]);
@@ -294,15 +351,28 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-40 shadow-sm">
+      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-40 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white text-lg font-bold shadow">E</div>
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white text-lg font-bold shadow-xs">E</div>
           <span className="font-['Playfair_Display',serif] text-xl font-bold tracking-tight text-gray-900">ExposeIt</span>
           <span className="text-xs font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded ml-1">Civic Engine</span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-gray-500 font-mono bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          {location.lat.toFixed(4)}, {location.lon.toFixed(4)}
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2 text-xs text-gray-500 font-mono bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            {location.lat.toFixed(4)}, {location.lon.toFixed(4)}
+          </div>
+          {currentUsername && (
+            <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-lg border border-gray-200">
+              👤 @{currentUsername}
+            </span>
+          )}
+          <button
+            onClick={handleLogout}
+            className="text-xs font-semibold text-gray-600 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-200 hover:border-red-200 px-3 py-1.5 rounded-lg transition"
+          >
+            Sign Out
+          </button>
         </div>
       </header>
 
@@ -479,7 +549,14 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              {feed.map((post) => <PostCard key={post.id} post={post} />)}
+              {feed.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  currentUsername={currentUsername}
+                  onToast={showToast}
+                />
+              ))}
             </div>
           )}
         </div>

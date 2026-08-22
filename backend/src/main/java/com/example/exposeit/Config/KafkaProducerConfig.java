@@ -9,7 +9,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 
 @Configuration
-public class KafkaProducerConfig{
+public class KafkaProducerConfig {
     @Bean
     public ProducerFactory<String, LikeEvent> likeProducerFactory(KafkaProperties kafkaProperties) {
         return new DefaultKafkaProducerFactory<>(kafkaProperties.buildProducerProperties());
@@ -18,5 +18,15 @@ public class KafkaProducerConfig{
     @Bean
     public KafkaTemplate<String, LikeEvent> likeKafkaTemplate(ProducerFactory<String, LikeEvent> likeProducerFactory) {
         return new KafkaTemplate<>(likeProducerFactory);
+    }
+
+    @Bean
+    public ProducerFactory<Object, Object> genericProducerFactory(KafkaProperties kafkaProperties) {
+        return new DefaultKafkaProducerFactory<>(kafkaProperties.buildProducerProperties());
+    }
+
+    @Bean
+    public KafkaTemplate<Object, Object> genericKafkaTemplate(ProducerFactory<Object, Object> genericProducerFactory) {
+        return new KafkaTemplate<>(genericProducerFactory);
     }
 }

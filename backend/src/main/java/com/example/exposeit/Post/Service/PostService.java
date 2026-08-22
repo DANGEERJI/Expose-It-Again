@@ -5,6 +5,7 @@ import com.example.exposeit.Post.DTO.PostResponse;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Entity.PostCategory;
 import com.example.exposeit.Post.Entity.PostDocument;
+import com.example.exposeit.Post.Repository.PostCommentCountView;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.Post.Utils.SpatialIndexingUtils;
@@ -19,7 +20,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -79,7 +82,8 @@ public class PostService {
         PageRequest pageRequest= PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "likes"));
         List<PostDocument> docs = esRepository.findAll(pageRequest).getContent();
 
-        return docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        return enrichWithCommentCounts(posts);
     }
 
     public List<PostResponse> getNearbyRecent(double lat, double lon, int page, int size){
@@ -89,7 +93,8 @@ public class PostService {
         PageRequest pageRequest = PageRequest.of(page, size, recentSort);
         List<PostDocument> docs = esRepository.findByGeohashPrefixIn(searchPrefixes, pageRequest);
 
-        return docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        return enrichWithCommentCounts(posts);
     }
 
     public List<PostResponse> getPostByCategory(Set<String> categories, int page, int size){
@@ -98,7 +103,8 @@ public class PostService {
         PageRequest pageRequest = PageRequest.of(page, size, recentSort);
         List<PostDocument> docs = esRepository.findByCategoriesIn(categories, pageRequest);
 
-        return docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        return enrichWithCommentCounts(posts);
     }
 
     public List<PostResponse> getPostByKeyword(String keyword, int page, int size)
@@ -106,7 +112,24 @@ public class PostService {
         PageRequest pageRequest = PageRequest.of(page, size);
 
         List<PostDocument> docs = esRepository.searchByKeyword(keyword, pageRequest).getContent();
-        return docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
+        return enrichWithCommentCounts(posts);
+    }
+
+    private List<PostResponse> enrichWithCommentCounts(List<PostResponse> posts) {
+        if (posts == null || posts.isEmpty()) {
+            return posts;
+        }
+
+        List<UUID> postIds = posts.stream()
+                .map(p -> UUID.fromString(p.getId()))
+                .toList();
+
+        Map<UUID, Integer> countsById = postRepository.findCommentCountsByIdIn(postIds).stream()
+                .collect(Collectors.toMap(PostCommentCountView::getId, PostCommentCountView::getCommentCount));
+
+        posts.forEach(p -> p.setCommentCount(countsById.getOrDefault(UUID.fromString(p.getId()), 0)));
+        return posts;
     }
 
     private PostResponse mapToResponse(Post post){
@@ -121,6 +144,7 @@ public class PostService {
                 .authorName(post.getAuthor().getUsername())
                 .createdAt(post.getCreatedAt())
                 .likes(post.getLikes())
+                .commentCount(post.getCommentCount())
                 .build();
     }
 

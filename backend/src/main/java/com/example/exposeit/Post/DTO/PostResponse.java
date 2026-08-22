@@ -21,4 +21,5 @@ public class PostResponse {
     private String authorName;
     private Instant createdAt;
     private Integer likes;
+    private int commentCount;
 }

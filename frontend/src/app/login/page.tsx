@@ -19,6 +19,10 @@ export default function LoginPage() {
     try {
       await api.post("/auth/login", { userName, password });
 
+      if (typeof window !== "undefined") {
+        localStorage.setItem("exposeit_username", userName.trim());
+      }
+
       // Cookies are now set in the browser. Route to the secure area!
       router.push("/dashboard");
       router.refresh(); // Forces Next.js to re-evaluate the middleware state

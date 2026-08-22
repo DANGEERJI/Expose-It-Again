@@ -12,8 +12,8 @@ import com.example.exposeit.Like.Event.LikeEvent;
 @Configuration
 public class KafkaConsumerConfig {
     @Bean
-    public DefaultErrorHandler errorHandler(KafkaTemplate<String, LikeEvent> template) {
-        var recoverer = new DeadLetterPublishingRecoverer(template,
+    public DefaultErrorHandler errorHandler(KafkaTemplate<Object, Object> genericKafkaTemplate) {
+        var recoverer = new DeadLetterPublishingRecoverer(genericKafkaTemplate,
                 (record, ex) -> new TopicPartition(record.topic() + ".DLT", record.partition()));
 
         var backOff = new ExponentialBackOff(1000L, 2.0);

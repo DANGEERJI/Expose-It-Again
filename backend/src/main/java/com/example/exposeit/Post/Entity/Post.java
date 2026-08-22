@@ -55,4 +55,8 @@ public class Post {
     @Builder.Default
     @Column(nullable = false, columnDefinition = "INT DEFAULT 0")
     private Integer likes=0;
+
+    @Column(name = "comment_count", nullable = false)
+    @Builder.Default
+    private int commentCount = 0;
 }

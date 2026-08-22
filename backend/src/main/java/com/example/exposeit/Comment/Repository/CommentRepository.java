@@ -1,0 +1,32 @@
+package com.example.exposeit.Comment.Repository;
+
+import com.example.exposeit.Comment.Entity.Comment;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.UUID;
+
+@Repository
+public interface CommentRepository extends JpaRepository<Comment, UUID> {
+
+    @Query("""
+        SELECT c FROM Comment c JOIN FETCH c.author
+        WHERE c.post.id = :postId AND c.parentComment IS NULL
+        ORDER BY c.createdAt DESC
+        """)
+    Page<Comment> findRootCommentsByPostId(@Param("postId") UUID postId, Pageable pageable);
+
+    @Query("""
+        SELECT c FROM Comment c JOIN FETCH c.author
+        WHERE c.parentComment.id = :parentId
+        ORDER BY c.createdAt ASC
+        """)
+    List<Comment> findRepliesByParentId(@Param("parentId") UUID parentId);
+
+    boolean existsByIdAndAuthor_Id(UUID commentId, UUID authorId);
+}
