@@ -29,4 +29,15 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
     List<Comment> findRepliesByParentId(@Param("parentId") UUID parentId);
 
     boolean existsByIdAndAuthor_Id(UUID commentId, UUID authorId);
+
+    @Query(value = """
+        WITH RECURSIVE comment_tree AS (
+            SELECT id FROM comments WHERE id = :commentId
+            UNION ALL
+            SELECT c.id FROM comments c
+            INNER JOIN comment_tree ct ON c.parent_comment_id = ct.id
+        )
+        SELECT CAST(count(*) AS integer) FROM comment_tree
+        """, nativeQuery = true)
+    int countSubtree(@Param("commentId") UUID commentId);
 }

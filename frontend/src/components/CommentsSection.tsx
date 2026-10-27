@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import api from "../lib/axios";
 import { AxiosError } from "axios";
 
@@ -313,6 +313,11 @@ export default function CommentsSection({
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const onToastRef = useRef(onToast);
+  useEffect(() => {
+    onToastRef.current = onToast;
+  }, [onToast]);
+
   const fetchRootComments = useCallback(
     async (pageToLoad: number, append = false) => {
       if (pageToLoad === 0) setLoading(true);
@@ -334,13 +339,13 @@ export default function CommentsSection({
       } catch (err: unknown) {
         const msg =
           err instanceof Error ? err.message : "Failed to load comments";
-        onToast(msg, "err");
+        onToastRef.current(msg, "err");
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [postId, onToast]
+    [postId]
   );
 
   useEffect(() => {

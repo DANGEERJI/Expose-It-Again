@@ -28,6 +28,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
     void decrementCommentCount(@Param("postId") UUID postId);
 
     @Modifying
+    @Query("UPDATE Post p SET p.commentCount = CASE WHEN p.commentCount >= :delta THEN p.commentCount - :delta ELSE 0 END WHERE p.id = :postId")
+    void decrementCommentCountBy(@Param("postId") UUID postId, @Param("delta") int delta);
+
+    @Modifying
     @Query("""
         UPDATE Post p SET p.commentCount = (
             SELECT COUNT(c) FROM Comment c WHERE c.post.id = p.id

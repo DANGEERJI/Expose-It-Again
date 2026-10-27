@@ -3,9 +3,9 @@ services:
     image: postgres:15-alpine       #postgres version 15 on the alpine version of linux distribution which is light weight
     container_name: exposeit-postgres       #to identify if left empty will be random by docker itself
     environment:
-      POSTGRES_USER: exposeit_user_hakim
-      POSTGRES_PASSWORD: hakim_op_in_the_chat
-      POSTGRES_DB: exposeit_database
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5432:5432"
     volumes:
@@ -13,7 +13,7 @@ services:
     networks:
       - exposeit-network                 #lets services talk to each other in dockers completely isolated environment
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U exposeit_user_hakim -d exposeit_database"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -121,9 +121,10 @@ services:
       kafka:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/exposeit_database
-      SPRING_DATASOURCE_USERNAME: exposeit_user_hakim                           #same as the above postgres container
-      SPRING_DATASOURCE_PASSWORD: hakim_op_in_the_chat                          #same as the above postgres container
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379

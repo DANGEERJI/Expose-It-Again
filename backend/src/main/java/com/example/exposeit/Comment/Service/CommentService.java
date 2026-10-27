@@ -89,9 +89,10 @@ public class CommentService {
             throw new AccessDeniedException("You do not own this comment");
         }
         UUID postId = comment.getPost().getId();
+        int delta = commentRepository.countSubtree(commentId);
         commentRepository.delete(comment); // FK cascade removes reply subtree
         eventPublisher.publishEvent(new CommentDomainEvent(
-                UUID.randomUUID(), commentId, postId, CommentEventType.DELETED));
+                UUID.randomUUID(), commentId, postId, CommentEventType.DELETED, delta));
     }
 
     @Transactional(readOnly = true)

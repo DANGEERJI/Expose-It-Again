@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import api from "../../lib/axios";
@@ -247,14 +247,21 @@ export default function DashboardPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [postCategory, setPostCategory] = useState<Category>("OTHER");
-  const [initialLikes, setInitialLikes] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "err" } | null>(null);
-  const showToast = (msg: string, kind: "ok" | "err" = "ok") => {
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((msg: string, kind: "ok" | "err" = "ok") => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
     setToast({ msg, kind });
-    setTimeout(() => setToast(null), 3500);
-  };
+    toastTimeoutRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimeoutRef.current = null;
+    }, 3500);
+  }, []);
 
   const fetchFeed = useCallback(async () => {
     setFeedLoading(true);
@@ -312,7 +319,6 @@ export default function DashboardPage() {
         longitude: location.lon,
         categories: [postCategory],
         mediaFiles: [],
-        likes: initialLikes,
       };
 
       // Uses the axios instance — refresh + retry happens automatically on 401.
@@ -321,7 +327,6 @@ export default function DashboardPage() {
       setTitle("");
       setDescription("");
       setPostCategory("OTHER");
-      setInitialLikes(0);
       showToast("Issue Reported Successfully ✓");
       void fetchFeed();
     } catch (e: unknown) {
@@ -432,16 +437,7 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 bg-gray-50 rounded-lg border border-gray-200 px-3 py-2">
-                <label className="text-xs font-medium text-gray-500 flex-1">Starting upvotes</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={initialLikes}
-                  onChange={(e) => setInitialLikes(parseInt(e.target.value) || 0)}
-                  className="w-20 text-sm text-center px-2 py-1 rounded border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
-                />
-              </div>
+
 
               <button
                 type="submit"

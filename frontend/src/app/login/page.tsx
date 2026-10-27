@@ -28,7 +28,14 @@ export default function LoginPage() {
       router.refresh(); // Forces Next.js to re-evaluate the middleware state
     } catch (err: unknown) {
       if (err instanceof AxiosError) {
-        setError(err.response?.data ?? err.message ?? "Invalid credentials");
+        const data = err.response?.data;
+        const msg =
+          typeof data === "string"
+            ? data
+            : typeof data === "object" && data !== null && "message" in data
+            ? (data as { message: string }).message
+            : err.message;
+        setError(msg || "Invalid credentials");
       } else {
         setError("Something went wrong. Please try again.");
       }

@@ -14,4 +14,12 @@ public class LikeKafkaConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic likeEventsDltTopic() {
+        return TopicBuilder.name("like-events.DLT")
+                .partitions(6)
+                .replicas(1)
+                .build();
+    }
 }

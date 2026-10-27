@@ -28,7 +28,8 @@ public class CommentCountConsumer {
         if (event.type() == CommentEventType.CREATED) {
             postRepository.incrementCommentCount(event.postId());
         } else {
-            postRepository.decrementCommentCount(event.postId());
+            int delta = event.delta() > 0 ? event.delta() : 1;
+            postRepository.decrementCommentCountBy(event.postId(), delta);
         }
     }
 }

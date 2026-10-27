@@ -2,7 +2,9 @@ package com.example.exposeit.Authentication.Service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -21,8 +23,19 @@ public class JWTService {
     @Value("${application.security.jwt-expiration}")
     private Long JwtExpiration;
 
+    @PostConstruct
+    public void validateSecretKey() {
+        if (SECRET_KEY == null || SECRET_KEY.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET must be configured and cannot be blank");
+        }
+        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY.trim());
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException("JWT secret must be at least 256 bits (32 bytes), but was " + (keyBytes.length * 8) + " bits");
+        }
+    }
+
     private SecretKey getSignInKey(){
-        byte[] keyBytes = SECRET_KEY.getBytes();
+        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY.trim());
         return Keys.hmacShaKeyFor(keyBytes);
     }
 

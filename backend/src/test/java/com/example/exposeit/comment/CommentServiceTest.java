@@ -187,10 +187,13 @@ class CommentServiceTest {
 
         when(commentRepository.findById(comment.getId())).thenReturn(Optional.of(comment));
         when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
+        when(commentRepository.countSubtree(comment.getId())).thenReturn(4);
 
         commentService.deleteComment(comment.getId(), "testuser");
 
         verify(commentRepository, times(1)).delete(comment);
-        verify(eventPublisher, times(1)).publishEvent(any(CommentDomainEvent.class));
+        ArgumentCaptor<CommentDomainEvent> captor = ArgumentCaptor.forClass(CommentDomainEvent.class);
+        verify(eventPublisher, times(1)).publishEvent(captor.capture());
+        assertEquals(4, captor.getValue().delta());
     }
 }

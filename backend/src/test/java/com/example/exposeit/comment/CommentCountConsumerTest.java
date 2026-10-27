@@ -68,13 +68,13 @@ class CommentCountConsumerTest {
         UUID eventId = UUID.randomUUID();
         UUID commentId = UUID.randomUUID();
         UUID postId = UUID.randomUUID();
-        CommentEvent event = new CommentEvent(eventId, commentId, postId, CommentEventType.DELETED);
+        CommentEvent event = new CommentEvent(eventId, commentId, postId, CommentEventType.DELETED, 4);
 
         String dedupeKey = "processed:comment-event:" + eventId;
         when(valueOperations.setIfAbsent(eq(dedupeKey), eq("1"), any(Duration.class)))
                 .thenReturn(Boolean.TRUE);
 
         consumer.handle(event);
-        verify(postRepository, times(1)).decrementCommentCount(postId);
+        verify(postRepository, times(1)).decrementCommentCountBy(postId, 4);
     }
 }

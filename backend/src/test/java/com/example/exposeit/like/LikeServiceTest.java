@@ -23,6 +23,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -68,7 +69,8 @@ class LikeServiceTest {
                 .createdAt(Instant.now())
                 .build();
 
-        when(likeRepository.save(any(Like.class))).thenReturn(savedLike);
+        when(likeRepository.insertIfAbsent(eq(postId), eq(user.getId()), any(Instant.class))).thenReturn(1);
+        when(likeRepository.findByPostIdAndUserId(postId, user.getId())).thenReturn(Optional.of(savedLike));
 
         LikeResponse response = likeService.likePost(postId, "liker");
 
@@ -78,6 +80,31 @@ class LikeServiceTest {
 
         verify(postRepository, times(1)).incrementLikes(postId);
         verify(applicationEventPublisher, times(1)).publishEvent(any(LikeEvent.class));
+    }
+
+    @Test
+    void likePost_AlreadyLiked_Idempotent() {
+        when(postRepository.existsById(postId)).thenReturn(true);
+        when(userRepository.findByUserName("liker")).thenReturn(Optional.of(user));
+
+        Like existingLike = Like.builder()
+                .id(UUID.randomUUID())
+                .postId(postId)
+                .userId(user.getId())
+                .createdAt(Instant.now())
+                .build();
+
+        when(likeRepository.insertIfAbsent(eq(postId), eq(user.getId()), any(Instant.class))).thenReturn(0);
+        when(likeRepository.findByPostIdAndUserId(postId, user.getId())).thenReturn(Optional.of(existingLike));
+
+        LikeResponse response = likeService.likePost(postId, "liker");
+
+        assertNotNull(response);
+        assertEquals(postId, response.getPostId());
+        assertEquals(user.getId(), response.getUserId());
+
+        verify(postRepository, never()).incrementLikes(any());
+        verify(applicationEventPublisher, never()).publishEvent(any(LikeEvent.class));
     }
 
     @Test

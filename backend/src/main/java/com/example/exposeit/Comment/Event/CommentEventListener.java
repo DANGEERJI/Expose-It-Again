@@ -13,6 +13,6 @@ public class CommentEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCommentEvent(CommentDomainEvent event) {
-        publisher.publish(new CommentEvent(event.eventId(), event.commentId(), event.postId(), event.type()));
+        publisher.publish(new CommentEvent(event.eventId(), event.commentId(), event.postId(), event.type(), event.delta()));
     }
 }

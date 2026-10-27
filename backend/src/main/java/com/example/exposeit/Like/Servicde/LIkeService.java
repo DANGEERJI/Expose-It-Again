@@ -36,37 +36,24 @@ public class LIkeService {
         User user = userRepository.findByUserName(userName)
                 .orElseThrow(() -> new UsernameNotFoundException(userName));
 
-        try{
-            Like like = Like.builder()
-                    .postId(postId)
-                    .userId(user.getId())
-                    .createdAt(Instant.now())
-                    .build();
-
-            Like saved = likeRepository.save(like);
+        Instant now = Instant.now();
+        int inserted = likeRepository.insertIfAbsent(postId, user.getId(), now);
+        if (inserted == 1) {
             postRepository.incrementLikes(postId);
-
             applicationEventPublisher.publishEvent(new LikeEvent(
-                    UUID.randomUUID(), postId, user.getId(), LikeEventType.LIKED, Instant.now()
+                    UUID.randomUUID(), postId, user.getId(), LikeEventType.LIKED, now
             ));
-
-            return LikeResponse.builder()
-                    .id(saved.getId())
-                    .postId(saved.getPostId())
-                    .userId(saved.getUserId())
-                    .createdAt(saved.getCreatedAt())
-                    .build();
-        } catch (DataIntegrityViolationException e) {
-            Like existing = likeRepository.findByPostIdAndUserId(postId, user.getId())
-                    .orElseThrow(() -> e);
-
-            return LikeResponse.builder()
-                    .id(existing.getId())
-                    .postId(existing.getPostId())
-                    .userId(existing.getUserId())
-                    .createdAt(existing.getCreatedAt())
-                    .build();
         }
+
+        Like like = likeRepository.findByPostIdAndUserId(postId, user.getId())
+                .orElseThrow(() -> new IllegalStateException("Failed to find like for post " + postId + " and user " + user.getId()));
+
+        return LikeResponse.builder()
+                .id(like.getId())
+                .postId(like.getPostId())
+                .userId(like.getUserId())
+                .createdAt(like.getCreatedAt())
+                .build();
     }
 
     @Transactional

@@ -22,6 +22,14 @@ public class CommentKafkaConfig {
     }
 
     @Bean
+    public NewTopic commentEventsDltTopic() {
+        return TopicBuilder.name("comment-events.DLT")
+                .partitions(6)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
     public ProducerFactory<String, CommentEvent> commentProducerFactory(KafkaProperties kafkaProperties) {
         return new DefaultKafkaProducerFactory<>(kafkaProperties.buildProducerProperties());
     }
