@@ -39,13 +39,26 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
         """)
     void reconcileCommentCount(@Param("postId") UUID postId);
 
-    @Query("""
-        SELECT DISTINCT p.id FROM Post p
-        WHERE p.createdAt >= :since
-           OR EXISTS (SELECT 1 FROM Comment c WHERE c.post.id = p.id AND c.createdAt >= :since)
-           OR EXISTS (SELECT 1 FROM Like l WHERE l.postId = p.id AND l.createdAt >= :since)
-        """)
+    @Query(value = """
+        SELECT id FROM posts WHERE created_at >= :since
+        UNION
+        SELECT post_id AS id FROM comments WHERE created_at >= :since
+        UNION
+        SELECT post_id AS id FROM likes WHERE created_at >= :since
+        """, nativeQuery = true)
     List<UUID> findPostIdsWithRecentActivity(@Param("since") Instant since);
+
+    @Modifying
+    @Query(value = """
+        UPDATE posts p
+        SET comment_count = (
+            SELECT COUNT(c.id) FROM comments c WHERE c.post_id = p.id
+        )
+        WHERE comment_count IS DISTINCT FROM (
+            SELECT COUNT(c.id) FROM comments c WHERE c.post_id = p.id
+        )
+        """, nativeQuery = true)
+    int reconcileAllCommentCounts();
 
     @Query("SELECT p.id AS id, p.commentCount AS commentCount FROM Post p WHERE p.id IN :ids")
     List<PostCommentCountView> findCommentCountsByIdIn(@Param("ids") List<UUID> ids);

@@ -10,6 +10,13 @@ import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.kafka.support.serializer.JsonSerializer;
+
+import java.util.Map;
+
 @Configuration
 public class CommentKafkaConfig {
 
@@ -30,8 +37,11 @@ public class CommentKafkaConfig {
     }
 
     @Bean
-    public ProducerFactory<String, CommentEvent> commentProducerFactory(KafkaProperties kafkaProperties) {
-        return new DefaultKafkaProducerFactory<>(kafkaProperties.buildProducerProperties());
+    public ProducerFactory<String, CommentEvent> commentProducerFactory(KafkaProperties kafkaProperties, ObjectMapper objectMapper) {
+        Map<String, Object> props = kafkaProperties.buildProducerProperties();
+        props.remove(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG);
+        props.remove(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG);
+        return new DefaultKafkaProducerFactory<>(props, new StringSerializer(), new JsonSerializer<>(objectMapper));
     }
 
     @Bean

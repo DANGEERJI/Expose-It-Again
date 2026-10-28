@@ -5,18 +5,20 @@ import com.example.exposeit.Post.DTO.PostResponse;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Entity.PostCategory;
 import com.example.exposeit.Post.Entity.PostDocument;
+import com.example.exposeit.Post.Event.PostCreatedEvent;
 import com.example.exposeit.Post.Repository.PostCommentCountView;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.Post.Utils.SpatialIndexingUtils;
 import com.example.exposeit.User.Entity.User;
 import com.example.exposeit.User.Repository.UserRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,12 +33,12 @@ public class PostService {
     private final PostRepository postRepository;
     private final PostElasticSearchRepository esRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public PostResponse createPost(PostCreateRequest request, String username)
-    {
+    public PostResponse createPost(PostCreateRequest request, String username) {
         User author = userRepository.findByUserName(username)
-                .orElseThrow(()->new UsernameNotFoundException("User not found!"));
+                .orElseThrow(() -> new UsernameNotFoundException("User not found!"));
 
         Post post = Post.builder()
                 .title(request.getTitle())
@@ -51,31 +53,10 @@ public class PostService {
 
         Post savedPost = postRepository.saveAndFlush(post);
 
-        String exactGeoHash = SpatialIndexingUtils.getExactGeoHash(savedPost.getLatitude(), savedPost.getLongitude());
-        String prefixGeoHash = SpatialIndexingUtils.getBoundingBoxPrefix(savedPost.getLatitude(), savedPost.getLongitude());
-
-        Set<String> stringCategories = savedPost.getCategories().stream()
-                .map(Enum::name)
-                .collect(Collectors.toSet());
-
-        PostDocument esDoc = PostDocument.builder()
-                .id(savedPost.getId())
-                .authorName(author.getUsername())
-                .title(savedPost.getTitle())
-                .description(savedPost.getDescription())
-                .latitude(savedPost.getLatitude())
-                .longitude(savedPost.getLongitude())
-                .geohash(exactGeoHash)
-                .geohashPrefix(prefixGeoHash)
-                .categories(stringCategories)
-                .mediaFiles(savedPost.getMediaFiles())
-                .likes(savedPost.getLikes())
-                .createdAtEpoch(savedPost.getCreatedAt().toEpochMilli())
-                .build();
-
-        esRepository.save(esDoc);
+        eventPublisher.publishEvent(new PostCreatedEvent(savedPost.getId()));
         return mapToResponse(savedPost);
     }
+
 
 
     public List<PostResponse> getGlobalTrending(int page, int size){

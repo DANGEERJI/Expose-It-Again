@@ -42,6 +42,9 @@ class PostServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private PostService postService;
 
@@ -57,7 +60,7 @@ class PostServiceTest {
     }
 
     @Test
-    void createPost_SavesToPostgresAndElasticsearch() {
+    void createPost_SavesToPostgresAndPublishesEvent() {
         when(userRepository.findByUserName("postauthor")).thenReturn(Optional.of(user));
 
         Post savedPost = Post.builder()
@@ -93,8 +96,9 @@ class PostServiceTest {
         assertEquals(5, response.getCommentCount());
 
         verify(postRepository, times(1)).saveAndFlush(any(Post.class));
-        verify(esRepository, times(1)).save(any(PostDocument.class));
+        verify(eventPublisher, times(1)).publishEvent(any(com.example.exposeit.Post.Event.PostCreatedEvent.class));
     }
+
 
     @Test
     void getGlobalTrending_QueriesElasticsearchAndEnrichesWithCommentCounts() {

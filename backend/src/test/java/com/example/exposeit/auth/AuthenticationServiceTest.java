@@ -3,6 +3,7 @@ package com.example.exposeit.auth;
 import com.example.exposeit.Authentication.DTO.AuthRegister;
 import com.example.exposeit.Authentication.DTO.AuthRequest;
 import com.example.exposeit.Authentication.Entity.RefreshToken;
+import com.example.exposeit.Authentication.Exception.UserAlreadyExistsException;
 import com.example.exposeit.Authentication.Service.AuthenticationService;
 import com.example.exposeit.Authentication.Service.JWTService;
 import com.example.exposeit.Authentication.Service.RefreshTokenService;
@@ -52,14 +53,14 @@ class AuthenticationServiceTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(authenticationService, "JwtExpiration", 900000);
-        ReflectionTestUtils.setField(authenticationService, "RefreshExpiration", 1296000000);
+        ReflectionTestUtils.setField(authenticationService, "JwtExpiration", 900000L);
+        ReflectionTestUtils.setField(authenticationService, "RefreshExpiration", 1296000000L);
     }
 
     @Test
     void register_Success() {
-        when(userRepository.findByUserName("newuser")).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
+        when(userRepository.existsByUserNameIgnoreCase("newuser")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("new@example.com")).thenReturn(false);
         when(passwordEncoder.encode("secret")).thenReturn("encodedSecret");
 
         AuthRegister request = new AuthRegister("newuser", "new@example.com", "secret");
@@ -69,11 +70,11 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void register_DuplicateUsername_ThrowsRuntimeException() {
-        when(userRepository.findByUserName("existinguser")).thenReturn(Optional.of(new User()));
+    void register_DuplicateUsername_ThrowsUserAlreadyExistsException() {
+        when(userRepository.existsByUserNameIgnoreCase("existinguser")).thenReturn(true);
 
         AuthRegister request = new AuthRegister("existinguser", "new@example.com", "secret");
-        RuntimeException ex = assertThrows(RuntimeException.class, () -> authenticationService.register(request));
+        UserAlreadyExistsException ex = assertThrows(UserAlreadyExistsException.class, () -> authenticationService.register(request));
 
         assertEquals("Username is already taken!", ex.getMessage());
         verify(userRepository, never()).save(any());
@@ -88,7 +89,7 @@ class AuthenticationServiceTest {
                 .password("encoded")
                 .build();
 
-        when(userRepository.findByUserName("loginuser")).thenReturn(Optional.of(user));
+        when(userRepository.findByUserNameIgnoreCase("loginuser")).thenReturn(Optional.of(user));
         when(jwtService.generateToken(user)).thenReturn("mockJwtToken");
 
         RefreshToken mockRefreshToken = RefreshToken.builder().token("mockRefreshToken").build();
@@ -100,3 +101,4 @@ class AuthenticationServiceTest {
         verify(response, times(2)).addCookie(any());
     }
 }
+

@@ -1,19 +1,23 @@
 package com.example.exposeit.Authentication.Service;
 
 import com.example.exposeit.Authentication.Entity.RefreshToken;
+import com.example.exposeit.Authentication.Exception.InvalidRefreshTokenException;
 import com.example.exposeit.Authentication.Repository.RefreshTokenRepository;
 import com.example.exposeit.User.Entity.User;
 import com.example.exposeit.User.Repository.UserRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
@@ -23,13 +27,10 @@ public class RefreshTokenService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
 
-    public RefreshToken createRefreshToken(String username){
-        User user = userRepository.findByUserName(username).orElseThrow(() -> new UsernameNotFoundException("User not Found!"));
-
-        refreshTokenRepository.findByUser(user).ifPresent(oldToken -> {
-            refreshTokenRepository.delete(oldToken);
-            refreshTokenRepository.flush();
-        });
+    @Transactional
+    public RefreshToken createRefreshToken(String username) {
+        User user = userRepository.findByUserNameIgnoreCase(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not Found!"));
 
         RefreshToken refreshToken = RefreshToken
                 .builder()
@@ -41,21 +42,31 @@ public class RefreshTokenService {
         return refreshTokenRepository.save(refreshToken);
     }
 
-    public RefreshToken verifyExpiration(RefreshToken refreshToken){
-        if(refreshToken.getExpiration().isBefore(Instant.now())){
+    @Transactional
+    public RefreshToken verifyExpiration(RefreshToken refreshToken) {
+        if (refreshToken.getExpiration().isBefore(Instant.now())) {
             refreshTokenRepository.delete(refreshToken);
-            throw new IllegalStateException("Refresh Token was Expired!");
+            throw new InvalidRefreshTokenException("Refresh Token was Expired!");
         }
 
         return refreshToken;
     }
 
     @Transactional
-    public void deleteByToken(String token){
+    public void deleteByToken(String token) {
         refreshTokenRepository.deleteByToken(token);
     }
 
-    Optional<RefreshToken> findByToken(String token){
+    public Optional<RefreshToken> findByToken(String token) {
         return refreshTokenRepository.findByToken(token);
     }
-}
+
+    @Scheduled(fixedRate = 21600000) // 6 hours
+    @Transactional
+    public void cleanupExpiredTokens() {
+        int deleted = refreshTokenRepository.deleteExpiredTokens(Instant.now());
+        if (deleted > 0) {
+            log.info("Cleaned up {} expired refresh tokens", deleted);
+        }
+    }
+}

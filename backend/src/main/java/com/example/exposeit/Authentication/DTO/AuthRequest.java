@@ -11,9 +11,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AuthRequest {
-    @NotBlank
+    @NotBlank(message = "Username cannot be empty")
     private String userName;
 
-    @NotBlank
+    @NotBlank(message = "Password cannot be empty")
     private String password;
 }

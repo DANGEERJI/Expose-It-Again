@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import api from "../../lib/axios";
-import { AxiosError } from "axios";
+import { getErrorMessage } from "../../lib/errors";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -25,11 +25,7 @@ export default function RegisterPage() {
       setMessage("Registration successful! Redirecting to login...");
       setTimeout(() => router.push("/login"), 1500);
     } catch (err: unknown) {
-      if (err instanceof AxiosError) {
-        setError(err.response?.data ?? err.message ?? "Registration failed");
-      } else {
-        setError("Something went wrong. Please try again.");
-      }
+      setError(getErrorMessage(err));
     }
   };
 

@@ -21,7 +21,11 @@ public class KafkaConsumerConfig {
         backOff.setMaxElapsedTime(60_000L);
 
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
-        errorHandler.addNotRetryableExceptions(DeserializationException.class);
+        errorHandler.addNotRetryableExceptions(
+                DeserializationException.class,
+                org.apache.kafka.common.errors.RecordDeserializationException.class,
+                org.apache.kafka.common.errors.SerializationException.class
+        );
         return errorHandler;
     }
 }

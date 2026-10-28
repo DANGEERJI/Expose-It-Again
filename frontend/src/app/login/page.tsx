@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import api from "../../lib/axios";
-import { AxiosError } from "axios";
+import { getErrorMessage } from "../../lib/errors";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,28 +17,17 @@ export default function LoginPage() {
     setError("");
 
     try {
-      await api.post("/auth/login", { userName, password });
+      const res = await api.post<{ userName: string; role: string }>("/auth/login", { userName, password });
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("exposeit_username", userName.trim());
+        localStorage.setItem("exposeit_username", (res.data?.userName || userName).trim());
       }
 
       // Cookies are now set in the browser. Route to the secure area!
       router.push("/dashboard");
       router.refresh(); // Forces Next.js to re-evaluate the middleware state
     } catch (err: unknown) {
-      if (err instanceof AxiosError) {
-        const data = err.response?.data;
-        const msg =
-          typeof data === "string"
-            ? data
-            : typeof data === "object" && data !== null && "message" in data
-            ? (data as { message: string }).message
-            : err.message;
-        setError(msg || "Invalid credentials");
-      } else {
-        setError("Something went wrong. Please try again.");
-      }
+      setError(getErrorMessage(err));
     }
   };
 

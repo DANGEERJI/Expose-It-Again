@@ -27,7 +27,7 @@ public class RefreshToken {
     @Column(nullable = false)
     private Instant expiration;
 
-    @OneToOne
-    @JoinColumn(name = "user_id", referencedColumnName = "id", unique = true)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", referencedColumnName = "id")
     private User user;
 }
