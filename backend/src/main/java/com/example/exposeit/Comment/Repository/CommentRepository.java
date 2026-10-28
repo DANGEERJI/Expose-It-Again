@@ -14,19 +14,31 @@ import java.util.UUID;
 @Repository
 public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
-    @Query("""
+    @Query(value = """
         SELECT c FROM Comment c JOIN FETCH c.author
         WHERE c.post.id = :postId AND c.parentComment IS NULL
-        ORDER BY c.createdAt DESC
+        ORDER BY c.createdAt DESC, c.id DESC
+        """,
+        countQuery = """
+        SELECT count(c) FROM Comment c
+        WHERE c.post.id = :postId AND c.parentComment IS NULL
         """)
     Page<Comment> findRootCommentsByPostId(@Param("postId") UUID postId, Pageable pageable);
 
     @Query("""
         SELECT c FROM Comment c JOIN FETCH c.author
         WHERE c.parentComment.id = :parentId
-        ORDER BY c.createdAt ASC
+        ORDER BY c.createdAt ASC, c.id ASC
         """)
     List<Comment> findRepliesByParentId(@Param("parentId") UUID parentId);
+
+    @Query("""
+        SELECT c.parentComment.id, COUNT(c)
+        FROM Comment c
+        WHERE c.parentComment.id IN :parentIds
+        GROUP BY c.parentComment.id
+        """)
+    List<Object[]> countRepliesByParentIds(@Param("parentIds") List<UUID> parentIds);
 
     boolean existsByIdAndAuthor_Id(UUID commentId, UUID authorId);
 

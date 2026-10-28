@@ -10,6 +10,7 @@ public record CommentResponse(
     String authorUsername,
     UUID parentCommentId,
     int depth,
+    int replyCount,
     Instant createdAt,
     List<CommentResponse> replies
 ) {}

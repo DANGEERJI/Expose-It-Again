@@ -10,6 +10,7 @@ import com.example.exposeit.Comment.Exception.RateLimitExceededException;
 import com.example.exposeit.Comment.RateLimit.CommentRateLimiter;
 import com.example.exposeit.Comment.Repository.CommentRepository;
 import com.example.exposeit.Comment.Service.CommentService;
+import com.example.exposeit.Global.DTO.PagedResponse;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.User.Entity.User;
@@ -22,9 +23,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -91,6 +96,7 @@ class CommentServiceTest {
         assertEquals("Hello world", response.content());
         assertEquals("testuser", response.authorUsername());
         assertEquals(0, response.depth());
+        assertEquals(0, response.replyCount());
         assertNull(response.parentCommentId());
         verify(eventPublisher, times(1)).publishEvent(any(CommentDomainEvent.class));
     }
@@ -155,8 +161,8 @@ class CommentServiceTest {
 
         assertEquals(5, response.depth());
         assertEquals(5, captor.getValue().getDepth());
-        // Should be reparented to ancestor at depth 5 (which is c5)
-        assertEquals(c5.getId(), captor.getValue().getParentComment().getId());
+        // Reparented to parent's parent (c4 at depth 4) per B11
+        assertEquals(c4.getId(), captor.getValue().getParentComment().getId());
     }
 
     @Test
@@ -172,7 +178,24 @@ class CommentServiceTest {
         when(userRepository.findByUserName("otheruser")).thenReturn(Optional.of(nonOwner));
 
         assertThrows(AccessDeniedException.class, () ->
-                commentService.deleteComment(comment.getId(), "otheruser"));
+                commentService.deleteComment(post.getId(), comment.getId(), "otheruser"));
+
+        verify(commentRepository, never()).delete(any());
+    }
+
+    @Test
+    void deleteComment_MismatchedPostId_ThrowsCommentNotFoundException() {
+        Comment comment = Comment.builder()
+                .id(UUID.randomUUID())
+                .post(post)
+                .author(author)
+                .build();
+
+        when(commentRepository.findById(comment.getId())).thenReturn(Optional.of(comment));
+
+        UUID differentPostId = UUID.randomUUID();
+        assertThrows(CommentNotFoundException.class, () ->
+                commentService.deleteComment(differentPostId, comment.getId(), "testuser"));
 
         verify(commentRepository, never()).delete(any());
     }
@@ -189,11 +212,52 @@ class CommentServiceTest {
         when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
         when(commentRepository.countSubtree(comment.getId())).thenReturn(4);
 
-        commentService.deleteComment(comment.getId(), "testuser");
+        commentService.deleteComment(post.getId(), comment.getId(), "testuser");
 
         verify(commentRepository, times(1)).delete(comment);
         ArgumentCaptor<CommentDomainEvent> captor = ArgumentCaptor.forClass(CommentDomainEvent.class);
         verify(eventPublisher, times(1)).publishEvent(captor.capture());
         assertEquals(4, captor.getValue().delta());
+    }
+
+    @Test
+    void getReplies_MismatchedPostId_ThrowsCommentNotFoundException() {
+        Comment parent = Comment.builder()
+                .id(UUID.randomUUID())
+                .post(post)
+                .author(author)
+                .build();
+
+        when(commentRepository.findById(parent.getId())).thenReturn(Optional.of(parent));
+
+        UUID differentPostId = UUID.randomUUID();
+        assertThrows(CommentNotFoundException.class, () ->
+                commentService.getReplies(differentPostId, parent.getId()));
+    }
+
+    @Test
+    void getRootComments_ReturnsPagedResponseWithReplyCounts() {
+        Comment root = Comment.builder()
+                .id(UUID.randomUUID())
+                .content("Root comment")
+                .author(author)
+                .post(post)
+                .depth(0)
+                .createdAt(Instant.now())
+                .build();
+
+        PageRequest pageRequest = PageRequest.of(0, 10);
+        when(commentRepository.findRootCommentsByPostId(post.getId(), pageRequest))
+                .thenReturn(new PageImpl<>(List.of(root), pageRequest, 1));
+        List<Object[]> counts = Collections.singletonList(new Object[]{root.getId(), 3L});
+        when(commentRepository.countRepliesByParentIds(List.of(root.getId())))
+                .thenReturn(counts);
+
+        PagedResponse<CommentResponse> pagedResponse = commentService.getRootComments(post.getId(), pageRequest);
+
+        assertNotNull(pagedResponse);
+        assertEquals(1, pagedResponse.content().size());
+        assertEquals(3, pagedResponse.content().get(0).replyCount());
+        assertEquals(1, pagedResponse.totalElements());
     }
 }

@@ -14,7 +14,4 @@ public interface PostElasticSearchRepository extends ElasticsearchRepository<Pos
     List<PostDocument> findByGeohashPrefixIn(List<String> geohashes, Pageable pageRequest);
 
     List<PostDocument> findByCategoriesIn(Set<String> categories, Pageable pageRequest);
-
-    @Query("{\"multi_match\": {\"query\": \"?0\", \"fields\": [\"title^3\", \"description\"], \"fuzziness\": \"AUTO\"}}")
-    Page<PostDocument> searchByKeyword(String keyword, Pageable pageable);
 }

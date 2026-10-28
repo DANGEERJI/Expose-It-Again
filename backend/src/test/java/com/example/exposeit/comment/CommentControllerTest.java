@@ -8,13 +8,13 @@ import com.example.exposeit.Comment.Exception.InvalidParentCommentException;
 import com.example.exposeit.Comment.Exception.RateLimitExceededException;
 import com.example.exposeit.Comment.Service.CommentService;
 import com.example.exposeit.Global.Advice.GlobalExceptionHandler;
+import com.example.exposeit.Global.DTO.PagedResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -87,7 +87,7 @@ class CommentControllerTest {
         UUID postId = UUID.randomUUID();
         UUID commentId = UUID.randomUUID();
         CommentResponse response = new CommentResponse(
-                commentId, "Great post!", "testuser", null, 0, Instant.now(), List.of()
+                commentId, "Great post!", "testuser", null, 0, 0, Instant.now(), List.of()
         );
 
         when(commentService.createComment(eq(postId), any(CommentCreateRequest.class), eq("testuser")))
@@ -100,7 +100,8 @@ class CommentControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(commentId.toString()))
                 .andExpect(jsonPath("$.content").value("Great post!"))
-                .andExpect(jsonPath("$.authorUsername").value("testuser"));
+                .andExpect(jsonPath("$.authorUsername").value("testuser"))
+                .andExpect(jsonPath("$.replyCount").value(0));
     }
 
     @Test
@@ -132,13 +133,14 @@ class CommentControllerTest {
     void create_RateLimitExceeded_Returns429TooManyRequests() throws Exception {
         UUID postId = UUID.randomUUID();
         when(commentService.createComment(eq(postId), any(CommentCreateRequest.class), eq("testuser")))
-                .thenThrow(new RateLimitExceededException("Too many requests"));
+                .thenThrow(new RateLimitExceededException("Too many requests", 2));
 
         mockMvc.perform(post("/api/posts/{postId}/comments", postId)
                         .principal(principal)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\": \"Hello\"}"))
                 .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "2"))
                 .andExpect(jsonPath("$.status").value(429));
     }
 
@@ -157,17 +159,23 @@ class CommentControllerTest {
     }
 
     @Test
-    void getRoots_Returns200OkWithPage() throws Exception {
+    void getRoots_Returns200OkWithPagedResponse() throws Exception {
         UUID postId = UUID.randomUUID();
         CommentResponse c1 = new CommentResponse(
-                UUID.randomUUID(), "Root 1", "user1", null, 0, Instant.now(), List.of()
+                UUID.randomUUID(), "Root 1", "user1", null, 0, 2, Instant.now(), List.of()
+        );
+        PagedResponse<CommentResponse> pagedResponse = new PagedResponse<>(
+                List.of(c1), 0, 20, 1L, 1, true
         );
         when(commentService.getRootComments(eq(postId), eq(PageRequest.of(0, 20))))
-                .thenReturn(new PageImpl<>(List.of(c1), PageRequest.of(0, 20), 1));
+                .thenReturn(pagedResponse);
 
         mockMvc.perform(get("/api/posts/{postId}/comments", postId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].content").value("Root 1"));
+                .andExpect(jsonPath("$.content[0].content").value("Root 1"))
+                .andExpect(jsonPath("$.content[0].replyCount").value(2))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.last").value(true));
     }
 
     @Test
@@ -175,9 +183,9 @@ class CommentControllerTest {
         UUID postId = UUID.randomUUID();
         UUID parentId = UUID.randomUUID();
         CommentResponse r1 = new CommentResponse(
-                UUID.randomUUID(), "Reply 1", "user2", parentId, 1, Instant.now(), List.of()
+                UUID.randomUUID(), "Reply 1", "user2", parentId, 1, 0, Instant.now(), List.of()
         );
-        when(commentService.getReplies(parentId)).thenReturn(List.of(r1));
+        when(commentService.getReplies(eq(postId), eq(parentId))).thenReturn(List.of(r1));
 
         mockMvc.perform(get("/api/posts/{postId}/comments/{commentId}/replies", postId, parentId))
                 .andExpect(status().isOk())
@@ -188,7 +196,7 @@ class CommentControllerTest {
     void delete_Owner_Returns204NoContent() throws Exception {
         UUID postId = UUID.randomUUID();
         UUID commentId = UUID.randomUUID();
-        doNothing().when(commentService).deleteComment(commentId, "testuser");
+        doNothing().when(commentService).deleteComment(postId, commentId, "testuser");
 
         mockMvc.perform(delete("/api/posts/{postId}/comments/{commentId}", postId, commentId)
                         .principal(principal))
@@ -200,7 +208,7 @@ class CommentControllerTest {
         UUID postId = UUID.randomUUID();
         UUID commentId = UUID.randomUUID();
         doThrow(new AccessDeniedException("You do not own this comment"))
-                .when(commentService).deleteComment(commentId, "testuser");
+                .when(commentService).deleteComment(postId, commentId, "testuser");
 
         mockMvc.perform(delete("/api/posts/{postId}/comments/{commentId}", postId, commentId)
                         .principal(principal))

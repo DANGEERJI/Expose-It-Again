@@ -3,9 +3,9 @@ package com.example.exposeit.Comment.Controller;
 import com.example.exposeit.Comment.DTO.CommentCreateRequest;
 import com.example.exposeit.Comment.DTO.CommentResponse;
 import com.example.exposeit.Comment.Service.CommentService;
+import com.example.exposeit.Global.DTO.PagedResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +32,7 @@ public class CommentController {
     }
 
     @GetMapping
-    public ResponseEntity<Page<CommentResponse>> getRoots(
+    public ResponseEntity<PagedResponse<CommentResponse>> getRoots(
             @PathVariable UUID postId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
@@ -45,7 +45,7 @@ public class CommentController {
             @PathVariable UUID postId,
             @PathVariable UUID commentId
     ) {
-        return ResponseEntity.ok(commentService.getReplies(commentId));
+        return ResponseEntity.ok(commentService.getReplies(postId, commentId));
     }
 
     @DeleteMapping("/{commentId}")
@@ -54,7 +54,7 @@ public class CommentController {
             @PathVariable UUID commentId,
             Principal principal
     ) {
-        commentService.deleteComment(commentId, principal.getName());
+        commentService.deleteComment(postId, commentId, principal.getName());
         return ResponseEntity.noContent().build();
     }
 }

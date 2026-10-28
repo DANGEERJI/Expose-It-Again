@@ -10,6 +10,8 @@ import com.example.exposeit.Comment.Exception.InvalidParentCommentException;
 import com.example.exposeit.Comment.Exception.RateLimitExceededException;
 import com.example.exposeit.Comment.RateLimit.CommentRateLimiter;
 import com.example.exposeit.Comment.Repository.CommentRepository;
+import com.example.exposeit.Global.DTO.PagedResponse;
+import com.example.exposeit.Like.Exception.PostNotFoundException;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.User.Entity.User;
@@ -23,8 +25,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -48,7 +49,7 @@ public class CommentService {
         }
 
         Post post = postRepository.findById(postId)
-                .orElseThrow(() -> new CommentNotFoundException("Post not found: " + postId));
+                .orElseThrow(() -> new PostNotFoundException(postId));
 
         Comment parent = null;
         int depth = 0;
@@ -60,7 +61,7 @@ public class CommentService {
             }
             depth = parent.getDepth() + 1;
             if (depth > MAX_DEPTH) {
-                parent = findAncestorAtDepth(parent, MAX_DEPTH);
+                parent = parent.getParentComment();
                 depth = MAX_DEPTH;
             }
         }
@@ -76,19 +77,21 @@ public class CommentService {
         eventPublisher.publishEvent(new CommentDomainEvent(
                 UUID.randomUUID(), saved.getId(), postId, CommentEventType.CREATED));
 
-        return toResponse(saved, List.of());
+        return toResponse(saved, 0, List.of());
     }
 
     @Transactional
-    public void deleteComment(UUID commentId, String username) {
+    public void deleteComment(UUID postId, UUID commentId, String username) {
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new CommentNotFoundException("Comment not found: " + commentId));
+        if (!comment.getPost().getId().equals(postId)) {
+            throw new CommentNotFoundException("Comment " + commentId + " does not belong to post " + postId);
+        }
         User user = userRepository.findByUserName(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
         if (!comment.getAuthor().getId().equals(user.getId())) {
             throw new AccessDeniedException("You do not own this comment");
         }
-        UUID postId = comment.getPost().getId();
         int delta = commentRepository.countSubtree(commentId);
         commentRepository.delete(comment); // FK cascade removes reply subtree
         eventPublisher.publishEvent(new CommentDomainEvent(
@@ -96,32 +99,57 @@ public class CommentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CommentResponse> getRootComments(UUID postId, Pageable pageable) {
-        return commentRepository.findRootCommentsByPostId(postId, pageable)
-                .map(c -> toResponse(c, List.of()));
+    public PagedResponse<CommentResponse> getRootComments(UUID postId, Pageable pageable) {
+        Page<Comment> rootPage = commentRepository.findRootCommentsByPostId(postId, pageable);
+        List<UUID> rootIds = rootPage.getContent().stream().map(Comment::getId).toList();
+        Map<UUID, Integer> replyCounts = getReplyCountMap(rootIds);
+
+        List<CommentResponse> content = rootPage.getContent().stream()
+                .map(c -> toResponse(c, replyCounts.getOrDefault(c.getId(), 0), List.of()))
+                .toList();
+
+        return PagedResponse.of(content, rootPage);
     }
 
     @Transactional(readOnly = true)
-    public List<CommentResponse> getReplies(UUID parentCommentId) {
-        return commentRepository.findRepliesByParentId(parentCommentId)
-                .stream().map(c -> toResponse(c, List.of())).toList();
-    }
-
-    private Comment findAncestorAtDepth(Comment comment, int targetDepth) {
-        Comment current = comment;
-        while (current.getDepth() > targetDepth && current.getParentComment() != null) {
-            current = current.getParentComment();
+    public List<CommentResponse> getReplies(UUID postId, UUID parentCommentId) {
+        Comment parent = commentRepository.findById(parentCommentId)
+                .orElseThrow(() -> new CommentNotFoundException("Comment not found: " + parentCommentId));
+        if (!parent.getPost().getId().equals(postId)) {
+            throw new CommentNotFoundException("Comment " + parentCommentId + " does not belong to post " + postId);
         }
-        return current;
+
+        List<Comment> replies = commentRepository.findRepliesByParentId(parentCommentId);
+        List<UUID> replyIds = replies.stream().map(Comment::getId).toList();
+        Map<UUID, Integer> replyCounts = getReplyCountMap(replyIds);
+
+        return replies.stream()
+                .map(c -> toResponse(c, replyCounts.getOrDefault(c.getId(), 0), List.of()))
+                .toList();
     }
 
-    private CommentResponse toResponse(Comment c, List<CommentResponse> replies) {
+    private Map<UUID, Integer> getReplyCountMap(List<UUID> parentIds) {
+        if (parentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Object[]> counts = commentRepository.countRepliesByParentIds(parentIds);
+        Map<UUID, Integer> map = new HashMap<>();
+        for (Object[] row : counts) {
+            UUID pId = (UUID) row[0];
+            Long cnt = (Long) row[1];
+            map.put(pId, cnt != null ? cnt.intValue() : 0);
+        }
+        return map;
+    }
+
+    private CommentResponse toResponse(Comment c, int replyCount, List<CommentResponse> replies) {
         return new CommentResponse(
                 c.getId(),
                 c.getContent(),
                 c.getAuthor().getUsername(),
                 c.getParentComment() != null ? c.getParentComment().getId() : null,
                 c.getDepth(),
+                replyCount,
                 c.getCreatedAt(),
                 replies
         );

@@ -98,7 +98,7 @@ class AuthenticationServiceTest {
         AuthRequest request = new AuthRequest("loginuser", "secret");
         assertDoesNotThrow(() -> authenticationService.login(request, response));
 
-        verify(response, times(2)).addCookie(any());
+        verify(response, times(2)).addHeader(eq(org.springframework.http.HttpHeaders.SET_COOKIE), anyString());
     }
 }
 

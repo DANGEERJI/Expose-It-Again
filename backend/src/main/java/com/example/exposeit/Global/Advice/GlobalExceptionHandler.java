@@ -6,6 +6,7 @@ import com.example.exposeit.Comment.Exception.CommentNotFoundException;
 import com.example.exposeit.Comment.Exception.InvalidParentCommentException;
 import com.example.exposeit.Comment.Exception.RateLimitExceededException;
 import com.example.exposeit.Global.DTO.ErrorResponse;
+import com.example.exposeit.Global.Exception.BadRequestException;
 import com.example.exposeit.Like.Exception.LikeAlreadyExistsException;
 import com.example.exposeit.Like.Exception.PostNotFoundException;
 import jakarta.servlet.http.Cookie;
@@ -85,8 +86,8 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException e) {
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException e) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(
@@ -94,6 +95,20 @@ public class GlobalExceptionHandler {
                         HttpStatus.BAD_REQUEST.getReasonPhrase(),
                         e.getMessage(),
                         LocalDateTime.now()
+                ));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException e) {
+        log.error("Internal or unexpected IllegalArgumentException caught: {}", e.getMessage(), e);
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ErrorResponse(
+                        HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                        HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(),
+                        "An unexpected error occurred",
+                        LocalDateTime.now(),
+                        null
                 ));
     }
 
@@ -159,8 +174,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ErrorResponse> handleRateLimitExceeded(RateLimitExceededException e) {
+        long retryAfter = e.getRetryAfterSeconds() > 0 ? e.getRetryAfterSeconds() : 60;
         return ResponseEntity
                 .status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter))
                 .body(new ErrorResponse(
                         HttpStatus.TOO_MANY_REQUESTS.value(),
                         HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),

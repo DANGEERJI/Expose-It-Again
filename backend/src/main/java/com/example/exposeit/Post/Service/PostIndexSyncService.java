@@ -44,12 +44,13 @@ public class PostIndexSyncService {
         this.postRepository = postRepository;
         this.esRepository = esRepository;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.transactionTemplate.setReadOnly(true);
     }
 
     public void indexPost(UUID postId) {
         transactionTemplate.executeWithoutResult(status -> {
-            Post post = postRepository.findById(postId).orElse(null);
+            Post post = postRepository.findByIdWithAuthor(postId).orElse(null);
             if (post == null) {
                 log.warn("Post {} not found in Postgres, skipping indexing", postId);
                 return;
@@ -70,28 +71,37 @@ public class PostIndexSyncService {
     }
 
     public int reindexAll() {
-        Integer count = transactionTemplate.execute(status -> {
-            int page = 0;
-            int pageSize = 500;
-            int total = 0;
-            Page<Post> postPage;
-            do {
-                postPage = postRepository.findAll(PageRequest.of(page, pageSize, Sort.by("id")));
-                List<PostDocument> docs = postPage.getContent().stream()
-                        .map(this::toPostDocument)
-                        .toList();
-                if (!docs.isEmpty()) {
-                    esRepository.saveAll(docs);
-                    total += docs.size();
+        int pageSize = 500;
+        int total = 0;
+        UUID lastId = null;
+
+        while (true) {
+            final UUID currentLastId = lastId;
+            List<PostDocument> chunkDocs = transactionTemplate.execute(status -> {
+                List<Post> chunk = postRepository.findNextChunkKeyset(
+                        currentLastId, PageRequest.of(0, pageSize)
+                );
+                if (chunk.isEmpty()) {
+                    return Collections.emptyList();
                 }
-                page++;
-            } while (postPage.hasNext());
+                return chunk.stream().map(this::toPostDocument).toList();
+            });
 
-            log.info("Reindexed {} posts into Elasticsearch", total);
-            return total;
-        });
+            if (chunkDocs == null || chunkDocs.isEmpty()) {
+                break;
+            }
 
-        return count != null ? count : 0;
+            esRepository.saveAll(chunkDocs);
+            total += chunkDocs.size();
+            lastId = chunkDocs.get(chunkDocs.size() - 1).getId();
+
+            if (chunkDocs.size() < pageSize) {
+                break;
+            }
+        }
+
+        log.info("Reindexed {} posts into Elasticsearch", total);
+        return total;
     }
 
 
@@ -114,11 +124,22 @@ public class PostIndexSyncService {
     }
 
     public PostDocument toPostDocument(Post post) {
-        String exactGeoHash = SpatialIndexingUtils.getExactGeoHash(post.getLatitude(), post.getLongitude());
-        String prefixGeoHash = SpatialIndexingUtils.getBoundingBoxPrefix(post.getLatitude(), post.getLongitude());
+        String exactGeoHash = (post.getLatitude() != null && post.getLongitude() != null)
+                ? SpatialIndexingUtils.getExactGeoHash(post.getLatitude(), post.getLongitude())
+                : null;
+        String prefixGeoHash = (post.getLatitude() != null && post.getLongitude() != null)
+                ? SpatialIndexingUtils.getBoundingBoxPrefix(post.getLatitude(), post.getLongitude())
+                : null;
         Set<String> stringCategories = post.getCategories() != null
                 ? post.getCategories().stream().map(Enum::name).collect(Collectors.toSet())
                 : Collections.emptySet();
+
+        List<String> mediaList = Collections.emptyList();
+        try {
+            if (post.getMediaFiles() != null) {
+                mediaList = new java.util.ArrayList<>(post.getMediaFiles());
+            }
+        } catch (Exception ignored) {}
 
         return PostDocument.builder()
                 .id(post.getId())
@@ -127,10 +148,13 @@ public class PostIndexSyncService {
                 .description(post.getDescription())
                 .latitude(post.getLatitude())
                 .longitude(post.getLongitude())
+                .location((post.getLatitude() != null && post.getLongitude() != null)
+                        ? new org.springframework.data.elasticsearch.core.geo.GeoPoint(post.getLatitude(), post.getLongitude())
+                        : null)
                 .geohash(exactGeoHash)
                 .geohashPrefix(prefixGeoHash)
                 .categories(stringCategories)
-                .mediaFiles(post.getMediaFiles() != null ? post.getMediaFiles() : Collections.emptyList())
+                .mediaFiles(mediaList)
                 .likes(post.getLikes() != null ? post.getLikes() : 0)
                 .createdAtEpoch(post.getCreatedAt() != null ? post.getCreatedAt().toEpochMilli() : Instant.now().toEpochMilli())
                 .build();

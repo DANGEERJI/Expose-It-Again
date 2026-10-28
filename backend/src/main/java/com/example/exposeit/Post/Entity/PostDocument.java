@@ -32,7 +32,10 @@ public class PostDocument {
 
     private Double latitude;
     private Double longitude;
-//    @Field(type = FieldType.Keyword)
+
+    @org.springframework.data.elasticsearch.annotations.GeoPointField
+    private org.springframework.data.elasticsearch.core.geo.GeoPoint location;
+
     private String geohash;
 
     @Field(type = FieldType.Keyword)

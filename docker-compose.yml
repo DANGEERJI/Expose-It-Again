@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data         #store database data on the host machine that is running docker by default in the docker directory itself
     networks:
@@ -21,14 +21,14 @@ services:
 
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2-amd64
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
     container_name: exposeit-elasticsearch
     environment:
       discovery.type: single-node              #no need to create clusters of nodes single is enough for development
       xpack.security.enabled: false            #removes authentication and tls for easy development or else need username and passwords
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"         #caps memory usage at 512mb min and max both
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
       - esdata:/usr/share/elasticsearch/data
     networks:
@@ -43,8 +43,9 @@ services:
   kibana:
     image: docker.elastic.co/kibana/kibana:9.4.2
     container_name: exposeit-kibana
+    profiles: ["debug"]
     ports:
-      - "5601:5601"
+      - "127.0.0.1:5601:5601"
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     depends_on:
@@ -57,7 +58,7 @@ services:
     image: redis:8-alpine
     container_name: exposeit-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redisdata:/data
     networks:
@@ -72,15 +73,16 @@ services:
     image: apache/kafka:4.0.0
     container_name: exposeit-kafka
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:29092:29092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker, controller
 
-      KAFKA_LISTENERS: PLAINTEXT://:9092, CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENER: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT, PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
 
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
 

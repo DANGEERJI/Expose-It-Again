@@ -14,10 +14,7 @@ public class CommentRateLimiter {
 
     public boolean allow(UUID userId) {
         String key = "ratelimit:comment:" + userId;
-        Long count = redisTemplate.opsForValue().increment(key);
-        if (count != null && count == 1) {
-            redisTemplate.expire(key, Duration.ofSeconds(2));
-        }
-        return count != null && count <= 1;
+        Boolean set = redisTemplate.opsForValue().setIfAbsent(key, "1", Duration.ofSeconds(2));
+        return Boolean.TRUE.equals(set);
     }
 }

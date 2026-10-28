@@ -1,16 +1,13 @@
 package com.example.exposeit;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
-@TestPropertySource(properties = {
-    "spring.datasource.url=jdbc:postgresql://localhost:5432/exposeit_database",
-    "spring.datasource.username=exposeit_user_hakim",
-    "spring.datasource.password=hakim_op_in_the_chat",
-    "application.security.jwt=WmpnMmEyVmpNR0V4TWpVeFltWXlaR1UxT1dKaVkyTmpabUUzT1RRMllqaz0="
-})
+@Tag("integration")
+@ActiveProfiles("local")
 class ExposeItApplicationTests {
 
     @Test

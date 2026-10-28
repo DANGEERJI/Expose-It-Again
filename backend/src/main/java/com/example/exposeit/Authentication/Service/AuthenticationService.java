@@ -32,28 +32,33 @@ public class AuthenticationService {
     @Value("${application.security.refresh-expiration}")
     private Long RefreshExpiration;
 
-    private Cookie createTokenCookie(String name, String value, int maxAge) {
-        Cookie cookie = new Cookie(name, value);
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(maxAge);
-        return cookie;
+    @Value("${application.security.cookie-secure:false}")
+    private boolean cookieSecure;
+
+    private org.springframework.http.ResponseCookie createTokenCookie(String name, String value, long maxAgeSeconds) {
+        return org.springframework.http.ResponseCookie.from(name, value != null ? value : "")
+                .httpOnly(true)
+                .secure(cookieSecure)
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .sameSite("Lax")
+                .build();
     }
 
     private void attachCookies(HttpServletResponse response, String accessToken, String refreshToken) {
-        Cookie jwtCookie = createTokenCookie("access_token", accessToken, (int) (JwtExpiration / 1000));
-        response.addCookie(jwtCookie);
+        org.springframework.http.ResponseCookie jwtCookie = createTokenCookie("access_token", accessToken, JwtExpiration / 1000);
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, jwtCookie.toString());
 
-        Cookie refreshCookie = createTokenCookie("refresh_token", refreshToken, (int) (RefreshExpiration / 1000));
-        response.addCookie(refreshCookie);
+        org.springframework.http.ResponseCookie refreshCookie = createTokenCookie("refresh_token", refreshToken, RefreshExpiration / 1000);
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, refreshCookie.toString());
     }
 
     public void clearCookies(HttpServletResponse response) {
-        Cookie jwtCookie = createTokenCookie("access_token", null, 0);
-        response.addCookie(jwtCookie);
+        org.springframework.http.ResponseCookie jwtCookie = createTokenCookie("access_token", "", 0);
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, jwtCookie.toString());
 
-        Cookie refreshCookie = createTokenCookie("refresh_token", null, 0);
-        response.addCookie(refreshCookie);
+        org.springframework.http.ResponseCookie refreshCookie = createTokenCookie("refresh_token", "", 0);
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, refreshCookie.toString());
     }
 
     public void register(AuthRegister request) {
@@ -113,8 +118,8 @@ public class AuthenticationService {
         User user = validToken.getUser();
         String newAccessToken = jwtService.generateToken(user);
 
-        Cookie jwtCookie = createTokenCookie("access_token", newAccessToken, (int) (JwtExpiration / 1000));
-        response.addCookie(jwtCookie);
+        org.springframework.http.ResponseCookie jwtCookie = createTokenCookie("access_token", newAccessToken, JwtExpiration / 1000);
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, jwtCookie.toString());
     }
 
     public void logout(String refreshToken, HttpServletResponse response) {
@@ -122,5 +127,10 @@ public class AuthenticationService {
             refreshTokenService.deleteByToken(refreshToken);
         }
         clearCookies(response);
+    }
+
+    public User getUserByUsername(String username) {
+        return userRepository.findByUserNameIgnoreCase(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }
 }

@@ -22,4 +22,5 @@ public class PostResponse {
     private Instant createdAt;
     private Integer likes;
     private int commentCount;
+    private boolean likedByMe;
 }

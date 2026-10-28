@@ -13,9 +13,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
-    Optional<RefreshToken> findByToken(String token);
+    @Query("SELECT r FROM RefreshToken r JOIN FETCH r.user WHERE r.token = :token")
+    Optional<RefreshToken> findByToken(@Param("token") String token);
+
     void deleteByToken(String token);
-    List<RefreshToken> findByUser(User user);
 
     @Modifying
     @Query("DELETE FROM RefreshToken r WHERE r.expiration < :now")

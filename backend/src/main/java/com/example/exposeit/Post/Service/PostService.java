@@ -1,38 +1,42 @@
 package com.example.exposeit.Post.Service;
 
+import com.example.exposeit.Like.Repository.LikeRepository;
 import com.example.exposeit.Post.DTO.PostCreateRequest;
 import com.example.exposeit.Post.DTO.PostResponse;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Entity.PostCategory;
 import com.example.exposeit.Post.Entity.PostDocument;
 import com.example.exposeit.Post.Event.PostCreatedEvent;
-import com.example.exposeit.Post.Repository.PostCommentCountView;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
-import com.example.exposeit.Post.Utils.SpatialIndexingUtils;
 import com.example.exposeit.User.Entity.User;
 import com.example.exposeit.User.Repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.elasticsearch.client.elc.NativeQuery;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class PostService {
     private final PostRepository postRepository;
     private final PostElasticSearchRepository esRepository;
+    private final ElasticsearchOperations elasticsearchOperations;
     private final UserRepository userRepository;
+    private final LikeRepository likeRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -54,95 +58,139 @@ public class PostService {
         Post savedPost = postRepository.saveAndFlush(post);
 
         eventPublisher.publishEvent(new PostCreatedEvent(savedPost.getId()));
-        return mapToResponse(savedPost);
+        return mapPostToResponse(savedPost, false);
     }
 
-
-
-    public List<PostResponse> getGlobalTrending(int page, int size){
-        PageRequest pageRequest= PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "likes"));
-        List<PostDocument> docs = esRepository.findAll(pageRequest).getContent();
-
-        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
-        return enrichWithCommentCounts(posts);
+    public List<PostResponse> getGlobalTrending(int page, int size, String currentUsername) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(
+                Sort.Order.desc("likes"),
+                Sort.Order.desc("createdAtEpoch")
+        ));
+        List<UUID> orderedIds = esRepository.findAll(pageRequest).getContent().stream()
+                .map(PostDocument::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        return hydratePosts(orderedIds, currentUsername);
     }
 
-    public List<PostResponse> getNearbyRecent(double lat, double lon, int page, int size){
-        List<String> searchPrefixes = SpatialIndexingUtils.getNineBoxGeohashes(lat, lon);
-        Sort recentSort = Sort.by(Sort.Direction.DESC, "createdAtEpoch");
+    public List<PostResponse> getNearby(double lat, double lon, double radiusKm, int page, int size, String currentUsername) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAtEpoch"));
 
-        PageRequest pageRequest = PageRequest.of(page, size, recentSort);
-        List<PostDocument> docs = esRepository.findByGeohashPrefixIn(searchPrefixes, pageRequest);
+        NativeQuery query = NativeQuery.builder()
+                .withQuery(q -> q.geoDistance(g -> g
+                        .field("location")
+                        .distance(radiusKm + "km")
+                        .location(l -> l.latlon(ll -> ll.lat(lat).lon(lon)))
+                ))
+                .withPageable(pageRequest)
+                .build();
 
-        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
-        return enrichWithCommentCounts(posts);
-    }
-
-    public List<PostResponse> getPostByCategory(Set<String> categories, int page, int size){
-        Sort recentSort = Sort.by(Sort.Direction.DESC, "createdAtEpoch");
-
-        PageRequest pageRequest = PageRequest.of(page, size, recentSort);
-        List<PostDocument> docs = esRepository.findByCategoriesIn(categories, pageRequest);
-
-        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
-        return enrichWithCommentCounts(posts);
-    }
-
-    public List<PostResponse> getPostByKeyword(String keyword, int page, int size)
-    {
-        PageRequest pageRequest = PageRequest.of(page, size);
-
-        List<PostDocument> docs = esRepository.searchByKeyword(keyword, pageRequest).getContent();
-        List<PostResponse> posts = docs.stream().map(this::mapDocToResponse).collect(Collectors.toList());
-        return enrichWithCommentCounts(posts);
-    }
-
-    private List<PostResponse> enrichWithCommentCounts(List<PostResponse> posts) {
-        if (posts == null || posts.isEmpty()) {
-            return posts;
-        }
-
-        List<UUID> postIds = posts.stream()
-                .map(p -> UUID.fromString(p.getId()))
+        SearchHits<PostDocument> hits = elasticsearchOperations.search(query, PostDocument.class);
+        List<UUID> orderedIds = hits.getSearchHits().stream()
+                .map(hit -> hit.getContent().getId())
+                .filter(Objects::nonNull)
                 .toList();
 
-        Map<UUID, Integer> countsById = postRepository.findCommentCountsByIdIn(postIds).stream()
-                .collect(Collectors.toMap(PostCommentCountView::getId, PostCommentCountView::getCommentCount));
-
-        posts.forEach(p -> p.setCommentCount(countsById.getOrDefault(UUID.fromString(p.getId()), 0)));
-        return posts;
+        return hydratePosts(orderedIds, currentUsername);
     }
 
-    private PostResponse mapToResponse(Post post){
+    public List<PostResponse> getPostByCategory(Set<String> categories, int page, int size, String currentUsername) {
+        if (categories == null || categories.isEmpty()) {
+            return Collections.emptyList();
+        }
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAtEpoch"));
+        List<UUID> orderedIds = esRepository.findByCategoriesIn(categories, pageRequest).stream()
+                .map(PostDocument::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        return hydratePosts(orderedIds, currentUsername);
+    }
+
+    public List<PostResponse> getPostByKeyword(String keyword, int page, int size, String currentUsername) {
+        if (keyword == null || keyword.isBlank()) {
+            return Collections.emptyList();
+        }
+        PageRequest pageRequest = PageRequest.of(page, size);
+        NativeQuery query = NativeQuery.builder()
+                .withQuery(q -> q.multiMatch(m -> m
+                        .query(keyword)
+                        .fields("title^3", "description")
+                        .fuzziness("AUTO")
+                ))
+                .withPageable(pageRequest)
+                .build();
+
+        SearchHits<PostDocument> hits = elasticsearchOperations.search(query, PostDocument.class);
+        List<UUID> orderedIds = hits.getSearchHits().stream()
+                .map(hit -> hit.getContent().getId())
+                .filter(Objects::nonNull)
+                .toList();
+
+        return hydratePosts(orderedIds, currentUsername);
+    }
+
+    private List<PostResponse> hydratePosts(List<UUID> orderedIds, String currentUsername) {
+        if (orderedIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Post> posts = postRepository.findAllByIdWithAuthor(orderedIds);
+        Map<UUID, Post> postMap = posts.stream().collect(Collectors.toMap(Post::getId, Function.identity()));
+
+        Set<UUID> likedPostIds = Collections.emptySet();
+        UUID userId = getUserId(currentUsername);
+        if (userId != null) {
+            likedPostIds = new HashSet<>(likeRepository.findLikedPostIdsByUserIdAndPostIds(userId, orderedIds));
+        }
+
+        List<PostResponse> result = new ArrayList<>();
+        for (UUID id : orderedIds) {
+            Post post = postMap.get(id);
+            if (post != null) {
+                boolean likedByMe = likedPostIds.contains(id);
+                result.add(mapPostToResponse(post, likedByMe));
+            }
+        }
+        return result;
+    }
+
+    private UUID getUserId(String username) {
+        if (username == null || username.isBlank()) {
+            return null;
+        }
+        return userRepository.findByUserNameIgnoreCase(username)
+                .map(User::getId)
+                .orElse(null);
+    }
+
+    private PostResponse mapPostToResponse(Post post, boolean likedByMe) {
+        List<String> mediaList = Collections.emptyList();
+        try {
+            if (post.getMediaFiles() != null) {
+                mediaList = new ArrayList<>(post.getMediaFiles());
+            }
+        } catch (Exception ignored) {}
+
+        Set<PostCategory> categories = Collections.emptySet();
+        try {
+            if (post.getCategories() != null) {
+                categories = new HashSet<>(post.getCategories());
+            }
+        } catch (Exception ignored) {}
+
         return PostResponse.builder()
                 .id(post.getId().toString())
                 .title(post.getTitle())
                 .description(post.getDescription())
                 .latitude(post.getLatitude())
                 .longitude(post.getLongitude())
-                .mediaFiles(post.getMediaFiles())
-                .categories(post.getCategories())
-                .authorName(post.getAuthor().getUsername())
+                .mediaFiles(mediaList)
+                .categories(categories)
+                .authorName(post.getAuthor() != null ? post.getAuthor().getUsername() : null)
                 .createdAt(post.getCreatedAt())
-                .likes(post.getLikes())
+                .likes(post.getLikes() != null ? post.getLikes() : 0)
                 .commentCount(post.getCommentCount())
-                .build();
-    }
-
-    private PostResponse mapDocToResponse(PostDocument doc){
-        return PostResponse.builder()
-                .id(doc.getId().toString())
-                .title(doc.getTitle())
-                .description(doc.getDescription())
-                .mediaFiles(doc.getMediaFiles())
-                .latitude(doc.getLatitude())
-                .longitude(doc.getLongitude())
-                .categories(doc.getCategories().stream()
-                        .map(PostCategory::valueOf)
-                        .collect(Collectors.toSet()))
-                .authorName(doc.getAuthorName())
-                .createdAt(Instant.ofEpochMilli(doc.getCreatedAtEpoch()))
-                .likes(doc.getLikes())
+                .likedByMe(likedByMe)
                 .build();
     }
 }
