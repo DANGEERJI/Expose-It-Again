@@ -263,18 +263,20 @@ function DashboardContent() {
 
         {/* Post Cards List */}
         {!isLoading && !isError && allPosts.length > 0 && (
-          <div className="space-y-4">
-            {allPosts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
+          <div className="space-y-6">
+            <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))]">
+              {allPosts.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
 
-            {/* Loading more skeletons */}
-            {isFetchingNextPage && (
-              <div className="space-y-4 pt-2">
-                <PostCardSkeleton />
-                <PostCardSkeleton />
-              </div>
-            )}
+              {/* Loading more skeletons */}
+              {isFetchingNextPage && (
+                <>
+                  <PostCardSkeleton />
+                  <PostCardSkeleton />
+                </>
+              )}
+            </div>
 
             {/* End of list indicator */}
             {!hasNextPage && (
