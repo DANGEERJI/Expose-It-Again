@@ -1,7 +1,7 @@
-# ExposeIT — UI Build Plan (for Antigravity)
+# ExposeIt — UI Build Plan (for Antigravity)
 
 Audience: Antigravity (AI coding agent). Owner: Danger.
-Goal: rebuild the ExposeIT frontend as a clean, modern, dark, responsive social-style civic app, plus the small backend additions the UI needs (state field, unified feed filter, state summary).
+Goal: rebuild the ExposeIt frontend as a clean, modern, dark, responsive social-style civic app, plus the small backend additions the UI needs (state field, unified feed filter, state summary).
 
 The backend audit is finished. The API contract is in `API_CONTRACT.md` and the TypeScript types are in `frontend/src/lib/types.ts`. **Those two files are the source of truth for every request and response.**
 
@@ -16,9 +16,10 @@ The backend audit is finished. The API contract is in `API_CONTRACT.md` and the 
 5. **Read the docs before using Next.js APIs.** `frontend/AGENTS.md` warns that this Next version (16.x) differs from older training data. Check `node_modules/next/dist/docs/` for: middleware vs `proxy`, `useSearchParams` + Suspense, `next/font`, route groups, `next/dynamic` with `ssr: false` (only allowed inside client components).
 6. **No secrets.** Never read or print `.env`. No credentials in code, tests or reports.
 7. **No test-only code in production paths.** No `console.log` left behind. No `any` (use the types). No `dangerouslySetInnerHTML`.
-8. **Evidence rules.** Paste terminal output exactly as printed (no hand-edited timestamps/ids). Anything you could not run or see = `NOT RUN` + why. For every screen you build, save screenshots at **375, 768 and 1280 px wide** to `docs/ui/<phase>/` (if you cannot take screenshots, say `NOT RUN`). Do not claim a screen is responsive without them.
+8. **Evidence rules.** Paste terminal output exactly as printed (no hand-edited timestamps/ids). Anything you could not run or see = `NOT RUN` + why. For every screen you build, save screenshots at **375, 768, 1280, 1536 and 1920 px wide** (plus 2560 for Home, Landing and pick-state) to `docs/ui/<phase>/` (if you cannot take screenshots, say `NOT RUN`). Do not claim a screen is responsive without them.
 9. **Report format** (`UI_REPORT_<phase>.md`): table first — `ID | required | DONE / PARTIAL / NOT DONE / NOT RUN | file:line proof` — then raw command outputs, then "Contract gaps", then "Deviations from the plan" (should be empty).
 10. At the end of every phase run: `npm run lint`, `npm run build`, `npm test` (and `mvnw test` + `mvnw test -Pintegration` when backend files changed). Test count must grow. `git status` must be clean. Commit message: `ui: <phase>`.
+11. **Commit in small steps.** After every finished item (or small group of items) run `git add -A && git commit -m "ui: <ID> <short summary>"`; never leave a phase as one big uncommitted change. If you are stopped, the last commit must be a working state. The final phase commit message stays `ui: <phase>`.
 
 ---
 
@@ -29,6 +30,9 @@ Auth (register, login, refresh, logout, `GET /api/auth/me`), posts (create, get 
 
 ### What does NOT exist (do not build UI that pretends it does)
 Photo/video upload (the `mediaFiles` field exists but there is no upload), notifications, direct messages, editing posts or comments, reporting/moderation UI, email verification, password reset, place-name search/geocoding, verification/priority/government features. If a design element suggests these, leave it out.
+
+### Brand name
+The product is written **ExposeIt** (capital E, capital I, lowercase t) in every user-visible place: logo wordmark, page titles and metadata, landing copy, footer, auth pages, aria-labels, README. Wordmark = "Expose" in `fg` + "It" in `accent`, no space, one text node group with `aria-label="ExposeIt"`. Technical identifiers are **not** renamed (Java packages, Docker service/container names, `localStorage` keys, env var names, repository folder, file names of the planning documents).
 
 ### Language
 UI says **"Upvote"** (icon: up-arrow) for what the API calls `likes`. Everything else uses plain civic wording ("issue", "report").
@@ -140,7 +144,8 @@ frontend/src/
     (auth)/login/page.tsx
     (auth)/register/page.tsx
     (app)/layout.tsx            auth gate + AppShell
-    (app)/pick-state/page.tsx
+    (onboarding)/layout.tsx     minimal auth gate, NO app shell
+    (onboarding)/pick-state/page.tsx
     (app)/dashboard/page.tsx    Home feed
     (app)/explore/page.tsx
     (app)/create/page.tsx
@@ -214,6 +219,7 @@ Fonts via `next/font/google`: **Inter** (body/UI, variable `--font-inter`) and *
 - Type scale: display `font-display text-4xl md:text-6xl font-semibold tracking-tight` (landing hero only), page title `text-2xl font-semibold`, section title `text-lg font-semibold`, body `text-[15px] leading-6`, meta `text-[13px] text-fg-muted`.
 - Minimum touch target 44×44 px for anything tappable on mobile.
 - Focus: every interactive element shows `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`. Never remove outlines without a replacement.
+- **Sticky/fixed bars (header, search bar, top bar, bottom nav) have a SOLID background** (`bg-canvas`, optionally with a border); content must never be visible through them. No translucent/blurred backgrounds on bars that content scrolls under. Use explicit z-index layers: content `z-0`, sticky bars `z-30`, drawers/dialogs `z-50`.
 - Motion: 150 ms `ease-out` for hover/press, 200 ms for sheets and dialogs. Nothing loops except the skeleton shimmer and (landing only) the pulsing map dots. Everything respects `prefers-reduced-motion`.
 - Icons: `lucide-react`, 18 px inline / 20–24 px in nav, `strokeWidth 1.75`.
 - Buttons: `primary` (accent bg, `text-accent-fg`), `secondary` (surface-2 + border), `ghost`, `danger`. Sizes `sm` (h-9), `md` (h-11), `lg` (h-12). Loading state shows a spinner and disables the button; width must not jump.
@@ -240,6 +246,18 @@ No images exist. Avatar = circle with the first letter (uppercase) of the userna
 - **Empty:** icon + one sentence + one action (e.g. "No issues match these filters" → "Clear filters").
 - **Error:** message from `getErrorMessage(err)` + "Try again" button (refetch). 401 is handled globally by the axios interceptor, never shown as a screen error. 429: show "Slow down a little" with the `Retry-After` seconds when present.
 
+### 5.6 Fluid layout rules (v2 — mandatory, supersedes any fixed widths elsewhere in this file)
+Why: the first Home build used a fixed 680 px feed strip plus fixed 240/320 px rails, so on 1536–2560 px desktops it looked like a small phone-sized island with empty margins. The UI must scale with the screen.
+- **Units:** container widths, gaps and type use `rem`, `%`, `fr`, `clamp()` or `minmax()`. No fixed `px` widths/min-widths/max-widths for layout containers (hairline borders, icon sizes and focus rings may stay in px). Never use `100vw` (use `100%`); use `dvh`, not `vh`, for full-height screens.
+- **Root font size stays 16 px** (no global scaling steps: they enlarged screens that must not change, such as the pick-state map). Fluidity comes from the grid, `clamp()` and `minmax()` values, not from scaling the root.
+- **App container:** `mx-auto w-full max-w-[120rem]` (it grows with the root font size). Page padding `clamp(1rem, 2vw, 2.5rem)`.
+- **Shell grid:** mobile single column + bottom bar; `md` icon rail (4.5rem) + main; `lg` full left rail (15rem) + main; `xl` (≥ 1280 px) adds the right rail `clamp(18rem, 22vw, 23rem)`. Main is always `minmax(0, 1fr)` (never a fixed width). Rails are sticky, `h-dvh`, scroll internally if needed.
+- **Feed:** header (search, sort, filter button) and chip row span the full main width. Cards sit in `display:grid; gap:1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr))` so the feed is 1 column on phones and narrow desktops and 2–4 columns on wide screens. Cards stretch to the column width and have equal heights per row.
+- **Search input** grows to fill the header; chips wrap onto multiple lines from `md` up (horizontal scroll only on mobile).
+- **Post detail:** content column `max-w-[56rem]`; from `1536px` the location card + actions move to a sticky right column next to the thread.
+- **Auth split layout:** both halves `flex-1`; form card `w-full max-w-[26rem]`. **Pick-state is FROZEN:** keep the map size/layout exactly as in the Phase 3 commit (`ui: phase 3`, screenshots in `docs/ui/p3/`). Do not apply the fluid rules to it except fixing a horizontal-scroll bug if one exists. (An earlier version of this rule enlarged the map and was reverted.)
+- **Verification matrix (every screen, every phase):** 360, 390, 768, 1024, 1280, 1366, 1536, 1920, 2560 px wide. No horizontal page scroll at any width; no element narrower than its content needs; nothing stuck to the left with empty space on the right.
+
 ---
 
 ## 6. Information architecture
@@ -248,7 +266,7 @@ No images exist. Avatar = circle with the first letter (uppercase) of the userna
 |---|---|---|
 | `/` | public | Landing. Authenticated visitors are redirected to `/dashboard`. |
 | `/login`, `/register` | public only | Authenticated visitors → `/dashboard`. Support `?next=/some/path`. |
-| `/pick-state` | auth | India map onboarding. |
+| `/pick-state` | auth | India map onboarding (own route group `(onboarding)`, full screen, never wrapped by the app shell). |
 | `/dashboard` | auth | Home feed with search, filters, sort. |
 | `/explore` | auth | "Near a place" (map + radius) and "By state" (India map). |
 | `/create` | auth | Report an issue. |
@@ -260,12 +278,13 @@ No images exist. Avatar = circle with the first letter (uppercase) of the userna
 **Navigation**
 - **Mobile (< md):** top bar (logo, search/filter on Home) + **bottom tab bar** with 4 items: Home, Explore, Create (centre, accent filled circle), Profile. Bottom bar respects `env(safe-area-inset-bottom)`; content gets bottom padding so nothing hides behind it.
 - **Tablet (md–lg):** left rail, icons only (72 px), tooltips on hover/focus.
-- **Desktop (≥ lg):** left rail 240 px (logo, Home, Explore, Create button, Profile, user mini-card with Log out) · centre column max 680 px · right rail 320 px (sticky): "Browse by state" top 5 states by `postCount` (links to `/dashboard?state=…`), category quick filters, small footer.
+- **Desktop (≥ lg):** left rail 240 px (logo, Home, Explore, Create button, Profile, user mini-card with Log out) · centre column fluid (Section 5.6: the feed is an auto-fill grid, not a fixed strip) · right rail fluid `clamp(18rem, 22vw, 23rem)` (sticky, shown from `xl` only): "Browse by state" top 5 states by `postCount` (links to `/dashboard?state=…`), category quick filters, small footer.
 
 **URL filter schema (Home):** `/dashboard?q=pothole&state=IN-PB&cat=GARBAGE,WATER_SUPPLY&sort=latest&lat=30.77&lon=76.57&r=10`
 - `lib/filters.ts` exports `parseFilters(searchParams)` and `serializeFilters(filters)`. Invalid or unknown values are **dropped silently** (never crash). `sort` defaults: `relevance` if `q` else `latest`. `lat`/`lon` are accepted only together. `r` clamped to 0.1–100 (default 10).
 - Filters are the single source of truth in the URL; components read from `useFeedFilters()` and update with `router.replace` (not `push`, to avoid history spam) except applying the filter sheet, which uses `push`.
 - Pages are not in the URL (infinite scroll).
+- **No hidden defaults:** a missing `state` param means "All India". Nothing (prefs, storage, effects, cookies) may re-apply a previously chosen state. The pick-state selection reaches the dashboard only through the navigation `/dashboard?state=<code>` and is a normal, removable filter. Removing a filter must survive reload and navigating Explore → Home.
 
 ---
 
@@ -293,11 +312,11 @@ Sections, in order:
 3. **How it works** — 3 cards: **Report** (title, description, category and an exact map pin), **Rally** (upvote and discuss), **Discover** (filter by state, category, distance or keyword).
 4. **What you can report** — grid of the 7 categories (icon + label from Section 5.3).
 5. **See your state** — non-interactive mini India map with a "Create an account to explore" button (reuse `IndiaMap` in `static` mode).
-6. **CTA band** and **Footer** (© ExposeIT, Log in, Register). No social links, no fake legal pages.
+6. **CTA band** and **Footer** (© ExposeIt, Log in, Register). No social links, no fake legal pages.
 
 Exact copy (use as written; do not add claims):
 - Headline: **"See the problem. Pin it. Make it impossible to ignore."**
-- Subtext: "ExposeIT is a civic issue platform for India. Pin problems in your neighbourhood to a map, upvote the ones that matter, and explore reports by state, category or distance."
+- Subtext: "ExposeIt is a civic issue platform for India. Pin problems in your neighbourhood to a map, upvote the ones that matter, and explore reports by state, category or distance."
 - CTA band: "Your street. Your city. Your voice." + "Get started".
 Forbidden: user counts, "trusted by", testimonials, "government action", "verified", "resolved" statistics, stock photos.
 
@@ -389,6 +408,7 @@ Header: avatar 72, `@userName`, "Joined <month year>", "N issues reported". Belo
 - Every path has `role="button"`, `tabIndex=0`, `aria-label="<State name>, <N> issues"`, Enter/Space selects. Focus ring visible (stroke accent).
 - **Small regions:** Chandigarh, Delhi, Puducherry, Lakshadweep, Andaman and Nicobar Islands and Dadra and Nagar Haveli and Daman and Diu get an invisible 12 px hit stroke so they are tappable, **and** appear as chips under the map ("Small regions"). The `StateList` is the guaranteed fallback.
 - `static` mode: no handlers, `aria-hidden`, no tooltip.
+**Data pitfall (must handle, this already broke the landing hero once):** `d3-geo` works on the sphere and expects polygon exterior rings in the **opposite winding** from RFC 7946 files (which `mapshaper` writes). With the wrong winding d3 treats each state as "the whole globe except the state": `fitSize` then picks a tiny scale and everything collapses into a small blob (outline invisible, points bunched together). Fix it **in `tools/geo/prepare-geo.mjs`** (write the simplified file with d3-compatible winding, or rewind every ring) and add a guard test: for all 36 features `geoArea(feature) < 0.1` steradians (India's whole area is ≈ 0.08 sr; a wrongly wound feature is ≈ 12.5). Every component that draws the file (hero, `IndiaMap`) uses the same loader in `lib/geo/` so the fix lives in one place.
 **Data:** codes and names come from the canonical table in `lib/geo/states.ts`; the GeoJSON `code` property must match (assert in dev and log a clear error if a feature code is unknown).
 
 `LocationPicker` (Leaflet, `react-leaflet`, dynamic import `ssr: false`): props `value: {lat, lon} | null`, `onChange`, `radiusKm?`, `markers?`, `height`. Dark tiles from `NEXT_PUBLIC_TILE_URL` (default CARTO Dark Matter `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png`) with the required attribution (OpenStreetMap contributors + CARTO) always visible. Initial view centred on India (`[22.5, 79]`, zoom 4), `minZoom 4`, `maxBounds [[5, 66], [38.5, 99]]`. Pin is a `L.divIcon` with an inline SVG in accent colour (no image assets, no unpkg). Click places, marker is draggable, optional `Circle` for `radiusKm` (accent stroke, 8 % fill). Leaflet CSS imported once in the client wrapper.
@@ -397,7 +417,7 @@ Header: avatar 72, `@userName`, "Joined <month year>", "N issues reported". Belo
 
 ## 10. Cross-cutting requirements
 
-**Responsive:** design mobile-first; verify 375, 768, 1280. No horizontal scroll at any width (except the chip row). Sheets become bottom sheets under 768 px. Bottom nav ≥ 44 px targets.
+**Responsive:** design mobile-first; verify the full width matrix from Section 5.6 (360 … 2560). No horizontal scroll at any width (except the chip row). Sheets become bottom sheets under 768 px. Bottom nav ≥ 44 px targets.
 **Accessibility:** WCAG AA contrast; semantic landmarks (`header`, `nav`, `main`, `aside`); one `h1` per page; labels on all inputs; `aria-live="polite"` for toasts; `role="alert"` for form errors; dialogs trap focus (Radix); the map has a list alternative; icons-only buttons have `aria-label`; `prefers-reduced-motion` respected.
 **Performance:** maps and Leaflet are code-split; `next/font` only; no layout shift (skeletons match); `PostCard` is memoised; images: none. Target Lighthouse (mobile, production build) ≥ 90 performance on the landing page and ≥ 90 accessibility on every page — report actual numbers or `NOT RUN`.
 **Security:** all user text rendered as text; no `dangerouslySetInnerHTML`; external links `rel="noopener noreferrer"`; `next` redirect validated (Section 6); add basic headers in `next.config.ts` (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`); no tokens in JS.
@@ -408,7 +428,7 @@ Header: avatar 72, `@userName`, "Joined <month year>", "N issues reported". Belo
 ## 11. Testing and evidence
 - **Vitest + RTL (+ MSW for API):** `filters.ts` parse/serialize (invalid values dropped, defaults, `lat/lon` together), `time.ts`, `avatar.ts`, `findStateByPoint` (Chandigarh, Mumbai, Delhi, London → none), `useUpvote` optimistic update + rollback on error, `PostCard` (link target, upvote button doesn't navigate), login form error mapping (401, 429 countdown, field errors), `IndiaMap` select via click and keyboard.
 - **Playwright (Phase 7, needs the running stack):** register → login → pick-state skip → create post (pin + category) → lands on `/post/<id>` → upvote → comment → reply → back to Home → apply state filter chip → remove chip. Report `NOT RUN` honestly if the stack is not up.
-- **Screenshots:** `docs/ui/<phase>/<screen>-<width>.png` for each screen at 375/768/1280.
+- **Screenshots:** `docs/ui/<phase>/<screen>-<width>.png` for each screen at 375/768/1280/1536/1920.
 
 ---
 
@@ -428,7 +448,7 @@ Report: UI_REPORT_P0A.md. Commit: "ui: phase 0A".
 
 ### Phase 1 — Foundation
 - `P1-01` Install the whitelisted dependencies (Section 4). Add `npm test` scripts if missing.
-- `P1-02` `globals.css` tokens (5.1), `next/font` Inter + Space Grotesk in `layout.tsx`, metadata (title "ExposeIT", correct description), remove the old fonts/`@import`s.
+- `P1-02` `globals.css` tokens (5.1), `next/font` Inter + Space Grotesk in `layout.tsx`, metadata (title "ExposeIt", correct description), remove the old fonts/`@import`s.
 - `P1-03` `lib/cn.ts`, `lib/categories.ts` (table 5.3), `lib/geo/states.ts` (36-row table, helpers), `lib/avatar.ts`, `lib/time.ts` (+ tests).
 - `P1-04` UI primitives in `components/ui/` (Button, IconButton, Input, Textarea, Badge, Chip, Avatar, Card, Skeleton, Spinner, Sheet, Dialog, ConfirmDialog, Tooltip, Segmented, EmptyState, ErrorState, Logo) with all states (hover, focus, disabled, loading, error) and tests for Button/Input/Dialog behaviour.
 - `P1-05` `app/providers.tsx` (React Query, Sonner `Toaster` themed to tokens), `lib/queryKeys.ts`, `lib/api/*.ts` modules, `lib/hooks/useCurrentUser.ts`, `lib/prefs.ts`.
@@ -437,7 +457,7 @@ Report: UI_REPORT_P0A.md. Commit: "ui: phase 0A".
 Prompt:
 ```
 Read ExposeIT_UI_Plan.md completely (Sections 0, 4, 5, 6, 7). Do ONLY Phase 1 (P1-01 … P1-07).
-Do not touch landing/auth/dashboard pages yet. Report: UI_REPORT_P1.md with screenshots of /ui-kit at 375/768/1280.
+Do not touch landing/auth/dashboard pages yet. Report: UI_REPORT_P1.md with screenshots of /ui-kit at 375/768/1280/1536/1920.
 Commit: "ui: phase 1".
 ```
 
@@ -448,20 +468,25 @@ Commit: "ui: phase 1".
 Prompt:
 ```
 Read ExposeIT_UI_Plan.md (Sections 0, 5, 8.1, 8.2, 10). Do ONLY Phase 2 (P2-01 … P2-03).
-Use the exact landing copy; invent no claims or numbers. Report: UI_REPORT_P2.md with screenshots (375/768/1280)
+Use the exact landing copy; invent no claims or numbers. Report: UI_REPORT_P2.md with screenshots (375/768/1280/1536/1920)
 of landing, login (clean + each error state), register (clean + each error state). Commit: "ui: phase 2".
 ```
 
 ### Phase 3 — India map and state picker
-- `P3-01` `IndiaMap` (Section 9) incl. tooltip, touch panel, keyboard, small-region chips, legend, `static` mode; `StateList` (searchable); `StatePanel`.
-- `P3-02` `useStatesSummary` (`GET /api/states`), `/pick-state` page (8.3) with Skip + "Don't show this after login" checkbox and prefs handling.
-- `P3-03` Tests: select by click and keyboard, touch two-step flow, prefs behaviour, shading buckets.
+- `P3-00` **Geo winding fix first** (Section 9 "Data pitfall"): fix `tools/geo/prepare-geo.mjs`, regenerate the simplified file, add the `geoArea` guard test, then fix the landing hero (`Hero` map) so it shows a recognisable India outline with 5 decorative dots on real city coordinates: Delhi (28.61, 77.21), Mumbai (19.08, 72.88), Bengaluru (12.97, 77.59), Kolkata (22.57, 88.36), Chennai (13.08, 80.27). Screenshots of the hero at 375/768/1280/1536/1920 prove it.
+- `P3-01` `IndiaMap` (Section 9) incl. tooltip, touch panel, keyboard, small-region chips, legend, `static` mode; `StateList` (searchable); `StatePanel`. Shading must work with very few non-zero counts (1–5 distinct values): use rank-based buckets, never divide by zero; zero stays baseline. If `GET /api/states` fails the map still works without shading and shows one non-blocking toast.
+- `P3-01a` A visually-hidden "Skip map, jump to state list" link before the map (36 map tab stops is a lot for keyboard users).
+- `P3-02` `useStatesSummary` (`GET /api/states`), `(onboarding)/layout.tsx` (auth gate via `useCurrentUser`, no navigation chrome) and `/pick-state` (8.3) with Skip + "Don't show this after login" checkbox and prefs handling. Flip `STATE_PICKER_ENABLED` to `true` in `lib/routes.ts` and update its tests. Until Phase 4 the old dashboard ignores `?state=`; that is accepted, say so in the report.
+- `P3-03` Tests: select by click and keyboard, touch two-step flow, prefs behaviour, shading buckets (including 0, 1 and many non-zero counts), winding guard.
 Prompt:
 ```
-Read ExposeIT_UI_Plan.md (Sections 0, 5, 8.3, 9, 10). Do ONLY Phase 3 (P3-01 … P3-03).
-Verify visually that J&K and Ladakh are drawn and that all 36 regions are present and selectable
-(list the codes you tested). Report: UI_REPORT_P3.md with screenshots incl. hover tooltip, selected state,
-touch panel (375 px) and keyboard focus. Commit: "ui: phase 3".
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 8.3, 9, 10). Phases 0A, 1 and 2 are done. Do ONLY Phase 3 (P3-00 … P3-03, incl. P3-01a).
+Start with P3-00: the landing hero map is broken (outline invisible, dots bunched into a tiny blob) — most likely the polygon winding problem
+described in Section 9. Diagnose with geoArea first and paste the raw numbers before and after the fix.
+Verify visually that J&K and Ladakh are drawn and that all 36 regions are present and selectable (list the codes you tested).
+Report: UI_REPORT_P3.md with screenshots incl. fixed landing hero, hover tooltip, selected state, touch panel (375 px),
+keyboard focus, shaded map with the real /api/states counts, and /pick-state at 375/768/1280/1536/1920.
+Brand is "ExposeIt". Raw output only, NOT RUN where applicable, never print .env. Commit: "ui: phase 3".
 ```
 
 ### Phase 4 — App shell and Home
@@ -473,22 +498,35 @@ touch panel (375 px) and keyboard focus. Commit: "ui: phase 3".
 Prompt:
 ```
 Read ExposeIT_UI_Plan.md (Sections 0, 5, 6, 7, 8.4, 8.5, 8.6, 10). Do ONLY Phase 4 (P4-01 … P4-05).
-Only call GET /api/posts for feeds. Report: UI_REPORT_P4.md with screenshots of Home at 375/768/1280:
+Only call GET /api/posts for feeds. Report: UI_REPORT_P4.md with screenshots of Home at 375/768/1280/1536/1920:
 default, with each chip type, filter sheet open, empty state, error state, loading skeleton.
 Show raw network log lines (method + URL) proving that typing in the search box sends one request after the
 debounce, and that removing a chip sends one request. Commit: "ui: phase 4".
 ```
 
 ### Phase 5 — Post page and comments
-- `P5-01` `/post/[id]` (8.7) incl. `LocationMiniMap`, action bar, delete flow.
-- `P5-02` Comments (8.8): composer, roots with load more, replies on demand, nesting cap, delete, 429 handling, count updates.
-- `P5-03` Delete the old `CommentsSection.tsx`.
-- `P5-04` Tests: comment add/delete cache updates, nesting rendering, delete confirmation.
+Precondition: the Phase 4 fix-up is committed and the placeholder page at `/post/[id]` exists (you replace it now). Layout follows Section 5.6 (fluid, no fixed px containers).
+- `P5-00` Baseline: paste `git status`, `git log -3 --oneline`, `npm test` summary (count to beat).
+- `P5-01` Shared Leaflet base in `components/map/leaflet/` (dynamic import `ssr:false`, Leaflet CSS imported once, tile URL from `NEXT_PUBLIC_TILE_URL` with the CARTO dark default, always-visible attribution, `L.divIcon` accent SVG pin, India `maxBounds`) and the read-only `LocationMiniMap` built on it (Phase 6's `LocationPicker` will reuse the base).
+- `P5-02` Data hooks: `usePost(id)`, `useDeletePost`, `useComments(postId)` (roots, infinite, size 10), `useReplies(postId, commentId)` (on demand), `useCreateComment`, `useDeleteComment`, with the cache rules from Section 7 (de-duplicate by `id`; `commentCount` adjusted locally then `invalidate` after 1500 ms; upvote keeps feed, post and user-post caches in sync). Use the types in `lib/types.ts` / `API_CONTRACT.md` for every field name.
+- `P5-03` `/post/[id]` (8.7): sticky top bar with back button, header, title, full description (`whitespace-pre-wrap`, `overflow-wrap:anywhere`, never auto-linked), category badges, location card with the mini map and the "Open in Google Maps" link, action bar (Upvote, Comments → scrolls to and focuses the composer, Share), "⋯" menu with Delete for the author only + `ConfirmDialog`. From 1536 px the location card and actions sit in a sticky right column (Section 5.6). A `#comments` hash scrolls to the thread. 404 → "Issue not found" page; other errors → `ErrorState` with retry. Replace the placeholder.
+- `P5-04` Comments (8.8): composer (auto-grow, 2000-char counter turning danger at 1900+, disabled when empty/over limit/sending, inline 429 message with re-enable after `Retry-After`), roots newest first with "Load more comments" (shows remaining count), `CommentItem` (avatar 28, author link, `timeAgo`, content, Reply, Delete for own comments, "View N replies" / "Hide replies" using `replyCount`, `aria-expanded`), replies fetched on expand with skeletons, **visual nesting capped at 2 levels** (depth ≥ 2 shown at level 2 with "↳ replying to @name"), inline reply composer (Escape closes, focus moves into it and returns to the Reply button), delete confirmation that mentions the number of replies, empty state "No comments yet. Start the discussion."
+- `P5-05` Delete old `components/CommentsSection.tsx` (removes its lint warning) and any dead code it used.
+- `P5-06` Tests (Vitest + RTL + MSW): comment add/delete cache updates and de-duplication, nesting rendering at depth 0/1/2/3+, delete confirmation text with replies, composer limits and 429 state, `usePost` 404 handling, author-only delete visibility, upvote optimistic update on the detail page also updating the feed cache.
+- `P5-07` Real-backend checks with two users (author A, other user B) — paste raw output (curl/Playwright network logs) or `NOT RUN`:
+  (a) as B the Delete menu is absent, and `curl -X DELETE` on A's post with B's cookies returns 403; as A, delete → 204 → lands on `/dashboard` and the post is gone after refetch;
+  (b) build a thread through the UI: root → reply → reply-to-reply → deeper (down to the backend max depth 5); screenshots prove the nesting cap;
+  (c) two comments within 2 s → second is blocked: paste the 429 response and the exact UI message;
+  (d) delete a root comment that has 2 replies: show the post's `commentCount` from `GET /api/posts/{id}` before, right after, and ≥ 2 s after, and the number shown in the UI each time;
+  (e) network log for opening a post page: exactly one `GET /api/posts/{id}` and one `GET …/comments` (page 0), no `/likes/status`, replies requested only when expanded (production build);
+  (f) `/post/00000000-0000-0000-0000-000000000000` shows the friendly 404 page;
+  (g) upvote on the detail page, go back to the feed: the count is already updated.
 Prompt:
 ```
-Read ExposeIT_UI_Plan.md (Sections 0, 5, 7, 8.7, 8.8, 10). Do ONLY Phase 5 (P5-01 … P5-04).
-Report: UI_REPORT_P5.md with screenshots of post page (375/768/1280), comment thread with nested replies
-(depth 0,1,2+), composer errors, delete dialog, 404 state. Commit: "ui: phase 5".
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 5.6, 7, 8.7, 8.8, 9, 10). Do ONLY Phase 5 (P5-00 … P5-07).
+Report: UI_REPORT_P5.md with screenshots (375/768/1280/1536/1920) of: post page, thread with nested replies (depth 0, 1, 2, 3+),
+composer errors (empty, over limit, 429), delete-post dialog, delete-comment dialog with replies, 404 state, loading skeletons.
+Brand is "ExposeIt". Raw output only, NOT RUN where applicable, never print .env. Commit: "ui: phase 5".
 ```
 
 ### Phase 6 — Create, Explore, Profile
