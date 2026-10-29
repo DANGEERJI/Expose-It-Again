@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -47,6 +47,14 @@ export function FilterSheet({
   const [prevFilters, setPrevFilters] = useState(filters);
   const [isMapDialogOpen, setIsMapDialogOpen] = useState(false);
   const { error: geoError, loading: isLocating, requestLocation } = useGeolocation();
+
+  // Re-sync draft whenever sheet opens or external filters change
+  useEffect(() => {
+    if (open) {
+      setDraft({ ...filters });
+      setPrevFilters(filters);
+    }
+  }, [open, filters]);
 
   // Sync draft during render when external filters change
   if (prevFilters !== filters) {
@@ -176,7 +184,7 @@ export function FilterSheet({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setDraft((p) => ({ ...p, state: undefined }))}
+                      onClick={() => setDraft((p) => { const next = { ...p }; delete next.state; return next; })}
                       className="text-xs text-accent hover:underline font-medium"
                     >
                       Clear
@@ -192,7 +200,7 @@ export function FilterSheet({
                 <div className="border border-line rounded-[--radius-control] p-2 bg-surface-2/40">
                   <button
                     type="button"
-                    onClick={() => setDraft((p) => ({ ...p, state: undefined }))}
+                    onClick={() => setDraft((p) => { const next = { ...p }; delete next.state; return next; })}
                     className={cn(
                       "w-full px-3 py-2 text-xs text-left font-medium rounded-[4px] mb-1 transition-colors flex items-center justify-between",
                       !draft.state
