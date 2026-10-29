@@ -64,6 +64,13 @@ function PickStateContent() {
 
   return (
     <main className="min-h-screen w-full bg-canvas text-fg flex flex-col items-center py-10 px-4 md:px-6">
+      {/* Visually hidden skip link (P4X-07) */}
+      <a
+        href="#state-list"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-fg focus:rounded-[--radius-control] focus:outline-none focus:shadow-lg font-medium text-xs tracking-wide"
+      >
+        Skip map, jump to state list
+      </a>
       <div className="w-full max-w-3xl flex flex-col items-center text-center gap-6">
         {/* Brand Logo */}
         <Logo size="md" href="/" />
@@ -136,7 +143,7 @@ function PickStateContent() {
           </Button>
 
           {/* Searchable StateList fallback / keyboard path */}
-          <div className="w-full pt-4 border-t border-line/60">
+          <div id="state-list" tabIndex={-1} className="w-full pt-4 border-t border-line/60 focus:outline-none">
             <StateList
               selectedCode={selectedCode}
               counts={isError ? null : countsByCode}
