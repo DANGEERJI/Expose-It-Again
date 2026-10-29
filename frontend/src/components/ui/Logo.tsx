@@ -29,6 +29,7 @@ export function Logo({
 
   const content = (
     <div
+      aria-label="ExposeIt"
       className={cn(
         "inline-flex items-center gap-2.5 font-display font-bold select-none tracking-tight",
         className
@@ -57,7 +58,7 @@ export function Logo({
       </div>
       {showText && (
         <span className={cn("text-fg font-display", textSizes[size])}>
-          Expose<span className="text-accent">IT</span>
+          Expose<span className="text-accent">It</span>
         </span>
       )}
     </div>
@@ -67,6 +68,7 @@ export function Logo({
     return (
       <Link
         href={href}
+        aria-label="ExposeIt"
         className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-[8px] inline-flex items-center"
       >
         {content}

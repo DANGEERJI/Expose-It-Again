@@ -16,9 +16,9 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "ExposeIT",
+  title: "ExposeIt",
   description:
-    "A civic issue reporting platform for India. Pin problems to a map, upvote issues that matter, and explore reports by state, category or distance.",
+    "ExposeIt is a civic issue platform for India. Pin problems in your neighbourhood to a map, upvote the ones that matter, and explore reports by state, category or distance.",
 };
 
 export default function RootLayout({

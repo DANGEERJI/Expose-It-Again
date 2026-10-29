@@ -230,24 +230,28 @@ async function main() {
   const fullResSizeKB = (fs.statSync(BACKEND_OUTPUT).size / 1024).toFixed(1);
   console.log(`[P0-01] Wrote full-res GeoJSON: ${BACKEND_OUTPUT} (${fullResSizeKB} KB)`);
 
-  // 6. Simplify to <= 300 KB for frontend
+  // 6. Simplify to 100-250 KB (target <= 300 KB) for frontend
   fs.mkdirSync(path.dirname(FRONTEND_OUTPUT), { recursive: true });
-  console.log('[P0-01] Generating simplified GeoJSON for frontend (target <= 300 KB)...');
+  console.log('[P0-01] Generating simplified GeoJSON for frontend (target 100-250 KB, <= 300 KB)...');
   
-  // Try simplification levels until size <= 300 KB
-  let simplifyPct = 4;
+  // Find a simplification level yielding between 100 KB and 250 KB (never above 300 KB)
+  let simplifyPct = 80;
   let simplifiedSize = 0;
-  while (simplifyPct >= 1) {
+  while (simplifyPct >= 5) {
     execSync(`npx --yes mapshaper -i "${MAPPED_FILE}" -simplify ${simplifyPct}% keep-shapes -o "${FRONTEND_OUTPUT}"`, {
       stdio: 'pipe'
     });
     simplifiedSize = fs.statSync(FRONTEND_OUTPUT).size;
     const sizeKB = (simplifiedSize / 1024).toFixed(1);
     console.log(`- Tested simplify ${simplifyPct}%: size = ${sizeKB} KB (${simplifiedSize} bytes)`);
-    if (simplifiedSize <= 300 * 1024) {
+    if (simplifiedSize <= 250 * 1024 && simplifiedSize >= 100 * 1024) {
       break;
     }
-    simplifyPct -= 0.5;
+    if (simplifiedSize > 250 * 1024) {
+      simplifyPct -= 5;
+    } else {
+      break;
+    }
   }
 
   if (simplifiedSize > 300 * 1024) {

@@ -76,7 +76,7 @@ export default function UiKitPage() {
             <Badge variant="accent">Design System v1.0</Badge>
           </div>
           <p className="text-fg-muted mt-2 text-sm">
-            ExposeIT Component & Primitive Gallery. Accessible in development only.
+            ExposeIt Component & Primitive Gallery. Accessible in development only.
           </p>
         </div>
         <div className="flex items-center gap-3">

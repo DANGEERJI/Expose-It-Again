@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { validateNextPath, isPublicPath, isAuthOnlyPath } from "./routes";
+import {
+  validateNextPath,
+  isPublicPath,
+  isAuthOnlyPath,
+  STATE_PICKER_ENABLED,
+  getPostLoginRedirect,
+} from "./routes";
 
 describe("routes and next validator", () => {
   it("accepts valid relative paths starting with a single slash", () => {
@@ -42,6 +48,31 @@ describe("routes and next validator", () => {
     expect(isAuthOnlyPath("/login")).toBe(true);
     expect(isAuthOnlyPath("/register")).toBe(true);
     expect(isAuthOnlyPath("/")).toBe(false);
+  });
+
+  describe("getPostLoginRedirect", () => {
+    it("exports STATE_PICKER_ENABLED default as false in Phase 2", () => {
+      expect(STATE_PICKER_ENABLED).toBe(false);
+    });
+
+    it("redirects to dashboard or validated next when STATE_PICKER_ENABLED is false", () => {
+      // Without next param
+      expect(getPostLoginRedirect({ hideStatePicker: false }, null, false)).toBe("/dashboard");
+      // With next param
+      expect(getPostLoginRedirect({ hideStatePicker: false }, "/explore", false)).toBe("/explore");
+      // Even if hideStatePicker is true
+      expect(getPostLoginRedirect({ hideStatePicker: true }, "/post/abc", false)).toBe("/post/abc");
+    });
+
+    it("redirects to pick-state when STATE_PICKER_ENABLED is true and hideStatePicker is false", () => {
+      expect(getPostLoginRedirect({ hideStatePicker: false }, null, true)).toBe("/pick-state");
+      expect(getPostLoginRedirect({ hideStatePicker: false }, "/explore", true)).toBe("/pick-state?next=%2Fexplore");
+    });
+
+    it("bypasses pick-state when STATE_PICKER_ENABLED is true but hideStatePicker is true", () => {
+      expect(getPostLoginRedirect({ hideStatePicker: true }, null, true)).toBe("/dashboard");
+      expect(getPostLoginRedirect({ hideStatePicker: true }, "/explore", true)).toBe("/explore");
+    });
   });
 });
 

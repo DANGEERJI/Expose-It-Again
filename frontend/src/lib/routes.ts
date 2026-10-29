@@ -22,6 +22,25 @@ export function validateNextPath(next?: string | null): string | null {
   return null;
 }
 
+export const STATE_PICKER_ENABLED = false;
+
+export function getPostLoginRedirect(
+  prefs?: { hideStatePicker?: boolean },
+  next?: string | null,
+  statePickerEnabled: boolean = STATE_PICKER_ENABLED
+): string {
+  const safeNext = validateNextPath(next);
+
+  if (statePickerEnabled && !prefs?.hideStatePicker) {
+    if (safeNext && safeNext !== "/dashboard") {
+      return `/pick-state?next=${encodeURIComponent(safeNext)}`;
+    }
+    return "/pick-state";
+  }
+
+  return safeNext || "/dashboard";
+}
+
 export function isPublicPath(path: string): boolean {
   return path === "/" || path === "/login" || path === "/register";
 }

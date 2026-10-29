@@ -18,6 +18,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -148,5 +149,31 @@ public class AuthIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(get("/api/admin/test"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void scenario_RateLimitExceeded_ExposesRetryAfterHeaderUnderCors() throws Exception {
+        String testUser = "rl_cors_" + UUID.randomUUID();
+        AuthRequest req = new AuthRequest(testUser, "wrongpass");
+
+        // Attempt 10 failed logins from same IP + user to exceed threshold
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .header("Origin", "http://localhost:3000")
+                            .with(request -> { request.setRemoteAddr("198.51.100.1"); return request; })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(req)))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        // 11th attempt triggers 429 and returns exposed Retry-After header
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", "http://localhost:3000")
+                        .with(request -> { request.setRemoteAddr("198.51.100.1"); return request; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(header().string("Access-Control-Expose-Headers", org.hamcrest.Matchers.containsString("Retry-After")));
     }
 }

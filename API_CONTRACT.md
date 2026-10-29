@@ -367,7 +367,7 @@ All exceptions return a consistent JSON schema across security filters and MVC c
 1. **Token Refresh Loop Prevention**:
    Never attempt refresh on auth endpoints (`/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`). Check current pathname before redirecting on unrecoverable session to prevent redirect loops.
 2. **Handling 429 Too Many Requests**:
-   Read the `Retry-After` header (seconds) and surface a user-friendly countdown timer.
+   Read the `Retry-After` header (seconds) and surface a user-friendly countdown timer. The backend CORS configuration exposes `Retry-After` via `Access-Control-Expose-Headers: Retry-After` so cross-origin browser clients (e.g., `http://localhost:3000`) can read it directly from `response.headers['retry-after']`.
 3. **Data Consistency**:
    - `likes`, `commentCount`, and `likedByMe` are hydrated from Postgres (single source of truth) during feed hydration.
    - Post counts in user profile and search results are eventually consistent via Elasticsearch indexing and background reconciliation jobs.
