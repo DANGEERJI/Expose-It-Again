@@ -11,6 +11,8 @@ export type Category =
   | "PUBLIC_TRANSPORT"
   | "OTHER";
 
+export type PostCategory = Category;
+
 export type MediaType = "IMAGE" | "VIDEO";
 
 export interface PostMediaResponse {
