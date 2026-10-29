@@ -74,6 +74,7 @@ describe("IndiaMap component", () => {
       }
 
       // Assert all 36 codes verified
+      console.log("TESTED_36_CODES:", INDIAN_STATES.map((s) => s.code).join(", "));
       expect(INDIAN_STATES).toHaveLength(36);
     });
   });

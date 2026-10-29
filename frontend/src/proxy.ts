@@ -36,7 +36,7 @@ export function proxy(request: NextRequest) {
     const requested = request.nextUrl.pathname + request.nextUrl.search;
     const safeNext = validateNextPath(requested);
     const loginUrl = new URL("/login", request.nextUrl);
-    if (safeNext && safeNext !== "/dashboard") {
+    if (safeNext) {
       loginUrl.searchParams.set("next", safeNext);
     }
     return NextResponse.redirect(loginUrl);

@@ -44,6 +44,11 @@ describe("routes and next validator", () => {
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/register")).toBe(true);
     expect(isPublicPath("/dashboard")).toBe(false);
+    expect(isPublicPath("/pick-state")).toBe(false);
+    expect(isPublicPath("/explore")).toBe(false);
+    expect(isPublicPath("/create")).toBe(false);
+    expect(isPublicPath("/post/abc")).toBe(false);
+    expect(isPublicPath("/u/alice")).toBe(false);
 
     expect(isAuthOnlyPath("/login")).toBe(true);
     expect(isAuthOnlyPath("/register")).toBe(true);
