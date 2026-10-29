@@ -122,7 +122,7 @@ export function AppShell({ children }: AppShellProps) {
         </a>
 
         {/* Mobile TopBar (< md) */}
-        <header className="md:hidden sticky top-0 z-30 w-full h-14 bg-surface/90 backdrop-blur-md border-b border-line px-4 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-30 w-full h-14 bg-canvas border-b border-line px-4 flex items-center justify-between">
           <Logo size="sm" href="/dashboard" />
           <Link
             href={profileHref}
@@ -354,7 +354,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* Mobile BottomNav (< md) */}
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-line px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-canvas border-t border-line px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around"
         >
           {/* Home */}
           <Link

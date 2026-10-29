@@ -135,7 +135,7 @@ function DashboardContent() {
   return (
     <div className="w-full flex flex-col gap-4">
       {/* 1. Header Bar: SearchInput, Filters Button, SortToggle */}
-      <div className="sticky top-0 md:top-6 z-20 bg-canvas/95 backdrop-blur-md pt-1 pb-3 space-y-3">
+      <div className="sticky top-14 md:top-0 z-30 bg-canvas border-b border-line pt-1 pb-3 space-y-3">
         <div className="flex items-center gap-2.5">
           {/* SearchInput with 300ms debounce */}
           <div className="flex-1 min-w-0">
