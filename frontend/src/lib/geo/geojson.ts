@@ -1,4 +1,4 @@
-import type { ExtendedFeature, type ExtendedFeatureCollection } from "d3-geo";
+import type { ExtendedFeature, ExtendedFeatureCollection } from "d3-geo";
 import { isValidStateCode } from "./states";
 
 export interface StateFeature extends ExtendedFeature {

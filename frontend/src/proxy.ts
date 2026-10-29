@@ -5,9 +5,11 @@ import { validateNextPath, isPublicPath } from "./lib/routes";
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
-  // Allow /ui-kit in development mode without authentication
-  const isDev = process.env.NODE_ENV !== "production";
-  if (isDev && path.startsWith("/ui-kit")) {
+  // In production /ui-kit is 404; in development it is accessible without auth
+  if (path.startsWith("/ui-kit")) {
+    if (process.env.NODE_ENV === "production") {
+      return new NextResponse(null, { status: 404 });
+    }
     return NextResponse.next();
   }
 
@@ -50,4 +52,3 @@ export const config = {
     "/((?!api|_next/static|_next/image|geo|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
-
