@@ -13,7 +13,7 @@ const DECORATIVE_DOTS: [number, number][] = [
   [19.076, 72.8777], // Mumbai
   [12.9716, 77.5946], // Bengaluru
   [22.5726, 88.3639], // Kolkata
-  [30.7333, 76.7794], // Chandigarh
+  [13.0827, 80.2707], // Chennai
 ];
 
 export default function IndiaOutlineMap() {

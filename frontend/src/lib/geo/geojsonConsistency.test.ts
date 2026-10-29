@@ -36,10 +36,10 @@ describe("GeoJSON and Canonical States Consistency", () => {
     });
   });
 
-  it("asserts RFC 7946 winding order (geoArea < 2*PI) for every feature", () => {
+  it("asserts RFC 7946 winding order with geoArea(feature) < 0.1 steradians for all 36 features", () => {
     geojson.features.forEach((feature: StateFeature) => {
       const area = geoArea(feature);
-      expect(area).toBeLessThan(2 * Math.PI);
+      expect(area).toBeLessThan(0.1);
     });
   });
 });

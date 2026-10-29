@@ -1,4 +1,4 @@
-import { geoArea, type ExtendedFeature, type ExtendedFeatureCollection } from "d3-geo";
+import type { ExtendedFeature, type ExtendedFeatureCollection } from "d3-geo";
 import { isValidStateCode } from "./states";
 
 export interface StateFeature extends ExtendedFeature {
@@ -43,19 +43,6 @@ export function loadIndiaGeoJSON(): Promise<StateFeatureCollection> {
         });
       }
 
-      // Defensively ensure RFC 7946 winding order (exterior ring counter-clockwise on sphere)
-      data.features.forEach((feature) => {
-        if (feature.geometry && geoArea(feature) > 2 * Math.PI) {
-          const geom = feature.geometry;
-          if (geom.type === "Polygon") {
-            geom.coordinates.forEach((ring) => ring.reverse());
-          } else if (geom.type === "MultiPolygon") {
-            geom.coordinates.forEach((poly) => {
-              poly.forEach((ring) => ring.reverse());
-            });
-          }
-        }
-      });
 
       cachedData = data;
       return data;
