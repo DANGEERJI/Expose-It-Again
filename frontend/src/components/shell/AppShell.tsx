@@ -85,7 +85,7 @@ export function AppShell({ children }: AppShellProps) {
     return (
       <div className="min-h-screen w-full bg-canvas text-fg flex flex-col md:flex-row">
         {/* Skeleton SideNav */}
-        <aside className="hidden md:flex flex-col shrink-0 h-screen sticky top-0 border-r border-line bg-surface/40 md:w-[72px] lg:w-[240px] px-3 lg:px-4 py-4 justify-between">
+        <aside className="hidden md:flex flex-col shrink-0 h-screen sticky top-0 border-r border-line bg-surface/40 md:w-[4.5rem] lg:w-[15rem] h-dvh px-3 lg:px-4 py-4 justify-between">
           <div className="space-y-6">
             <Skeleton className="w-8 h-8 rounded-[8px]" />
             <div className="space-y-3 pt-4">
@@ -101,7 +101,7 @@ export function AppShell({ children }: AppShellProps) {
         </aside>
 
         {/* Skeleton Center Content */}
-        <main className="flex-1 max-w-[680px] mx-auto min-h-screen p-4 md:p-6 space-y-4">
+        <main className="flex-1 min-w-0 min-h-screen px-[clamp(1rem,2vw,2.5rem)] pt-4 md:pt-6 pb-24 md:pb-8 space-y-4">
           <Skeleton className="w-48 h-8 rounded-[--radius-control]" />
           <Skeleton className="w-full h-24 rounded-[--radius-card]" />
           <Skeleton className="w-full h-48 rounded-[--radius-card]" />
@@ -134,11 +134,11 @@ export function AppShell({ children }: AppShellProps) {
         </header>
 
         {/* Body Container */}
-        <div className="flex-1 w-full max-w-7xl mx-auto flex">
+        <div className="flex-1 w-full max-w-[120rem] mx-auto flex">
           {/* SideNav (Tablet 72px rail, Desktop 240px rail) */}
           <nav
             aria-label="Main Navigation"
-            className="hidden md:flex flex-col shrink-0 h-screen sticky top-0 border-r border-line bg-surface/30 backdrop-blur-xs select-none md:w-[72px] lg:w-[240px] px-2.5 lg:px-4 py-5 justify-between"
+            className="hidden md:flex flex-col shrink-0 h-screen sticky top-0 border-r border-line bg-surface/30 backdrop-blur-xs select-none md:w-[4.5rem] lg:w-[15rem] h-dvh px-2.5 lg:px-4 py-5 justify-between"
           >
             {/* Top section: Logo & Nav items */}
             <div className="space-y-6">
@@ -285,7 +285,7 @@ export function AppShell({ children }: AppShellProps) {
           {/* Centre Main Content (max 680px) */}
           <main
             id="main-content"
-            className="flex-1 w-full max-w-[680px] mx-auto min-h-screen px-4 md:px-6 pt-4 md:pt-6 pb-24 md:pb-8"
+            className="flex-1 min-w-0 w-full min-h-screen px-[clamp(1rem,2vw,2.5rem)] pt-4 md:pt-6 pb-24 md:pb-8"
           >
             {children}
           </main>
@@ -293,7 +293,7 @@ export function AppShell({ children }: AppShellProps) {
           {/* RightRail (Desktop >= xl sticky 320px) */}
           <aside
             aria-label="Explore and categories"
-            className="hidden xl:block w-[320px] shrink-0 sticky top-4 h-[calc(100vh-2rem)] overflow-y-auto pl-6 pr-2 space-y-6"
+            className="hidden xl:block w-[clamp(18rem,22vw,23rem)] shrink-0 sticky top-0 h-dvh overflow-y-auto pl-6 pr-2 py-6 space-y-6"
           >
             {/* Top 5 States by Issue Count */}
             {topStates.length > 0 && (

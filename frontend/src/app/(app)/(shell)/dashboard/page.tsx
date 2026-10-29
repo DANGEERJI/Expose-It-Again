@@ -200,7 +200,7 @@ function DashboardContent() {
       <div className="w-full space-y-4 pt-1">
         {/* Loading Skeletons */}
         {isLoading && (
-          <div className="space-y-4">
+          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))]">
             <PostCardSkeleton />
             <PostCardSkeleton />
             <PostCardSkeleton />
@@ -298,7 +298,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-4 pt-4">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] pt-4">
           <PostCardSkeleton />
           <PostCardSkeleton />
           <PostCardSkeleton />

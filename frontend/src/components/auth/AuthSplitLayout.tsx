@@ -17,7 +17,7 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
   return (
     <div className="min-h-screen w-full flex flex-col lg:flex-row bg-canvas text-fg">
       {/* Left Brand Panel (>= lg screens) */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-surface border-r border-line p-12 flex-col justify-between overflow-hidden">
+      <div className="hidden lg:flex lg:flex-1 relative bg-surface border-r border-line p-12 flex-col justify-between overflow-hidden">
         {/* Ambient background glow */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(255,122,26,0.12)_0%,transparent_60%)] pointer-events-none" />
 
@@ -37,7 +37,7 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
         </div>
 
         {/* Faint India outline map art in background */}
-        <div className="absolute right-[-10%] bottom-[-5%] w-[480px] h-[520px] opacity-15 pointer-events-none">
+        <div className="absolute right-[-10%] bottom-[-5%] w-[30rem] h-[32.5rem] opacity-15 pointer-events-none">
           <IndiaOutlineMap />
         </div>
 

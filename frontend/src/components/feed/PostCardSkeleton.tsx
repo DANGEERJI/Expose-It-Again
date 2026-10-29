@@ -11,7 +11,7 @@ export function PostCardSkeleton({ className }: PostCardSkeletonProps) {
     <div
       aria-hidden="true"
       className={cn(
-        "w-full rounded-[--radius-card] border border-line bg-surface/60 p-4 md:p-5 space-y-3 select-none",
+        "w-full rounded-[--radius-card] border border-line bg-surface/60 p-4 md:p-5 select-none h-full flex flex-col justify-between",
         className
       )}
     >
@@ -47,7 +47,7 @@ export function PostCardSkeleton({ className }: PostCardSkeletonProps) {
       </div>
 
       {/* Footer buttons */}
-      <div className="pt-3 border-t border-line/40 flex items-center justify-between">
+      <div className="mt-auto pt-3 border-t border-line/40 flex items-center justify-between">
         <div className="flex gap-2">
           <Skeleton className="w-16 h-7 rounded-[--radius-control]" />
           <Skeleton className="w-16 h-7 rounded-[--radius-control]" />

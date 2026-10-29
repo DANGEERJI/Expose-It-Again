@@ -67,7 +67,7 @@ export default function UiKitPage() {
   const [sheetBottomOpen, setSheetBottomOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-canvas text-fg p-4 md:p-8 max-w-6xl mx-auto space-y-12">
+    <div className="min-h-screen bg-canvas text-fg p-4 md:p-8 max-w-[120rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] space-y-12">
       {/* Header */}
       <div className="border-b border-line pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

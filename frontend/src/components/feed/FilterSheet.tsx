@@ -127,7 +127,7 @@ export function FilterSheet({
               // Mobile: Bottom sheet (< md, 85vh)
               "bottom-0 left-0 right-0 max-h-[85vh] rounded-t-[--radius-card] border-t",
               // Desktop & Tablet: Right drawer (>= md, 420px width)
-              "md:bottom-0 md:top-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:border-l md:border-t-0",
+              "md:bottom-0 md:top-0 md:left-auto md:right-0 md:max-h-none md:w-[clamp(22rem,30vw,30rem)] md:rounded-none md:border-l md:border-t-0",
               "data-[state=open]:animate-in data-[state=closed]:animate-out",
               "data-[state=closed]:slide-out-to-bottom md:data-[state=closed]:slide-out-to-right",
               "data-[state=open]:slide-in-from-bottom md:data-[state=open]:slide-in-from-right"

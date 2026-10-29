@@ -23,7 +23,7 @@ export function AuthCard({
   className,
 }: AuthCardProps) {
   return (
-    <Card className={cn("w-full max-w-[420px] mx-auto bg-surface border border-line shadow-sm", className)}>
+    <Card className={cn("w-full max-w-[26rem] mx-auto bg-surface border border-line shadow-sm", className)}>
       <CardHeader className="text-center pb-4">
         <CardTitle className="text-2xl font-bold tracking-tight text-fg">
           {title}

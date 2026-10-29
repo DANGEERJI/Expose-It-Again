@@ -146,7 +146,7 @@ function RegisterForm() {
 export default function RegisterPage() {
   return (
     <AuthSplitLayout>
-      <Suspense fallback={<div className="w-full max-w-[420px] h-[400px] animate-pulse bg-surface rounded-[--radius-card]" />}>
+      <Suspense fallback={<div className="w-full max-w-[26rem] h-[25rem] animate-pulse bg-surface rounded-[--radius-card]" />}>
         <RegisterForm />
       </Suspense>
     </AuthSplitLayout>

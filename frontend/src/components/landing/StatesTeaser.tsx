@@ -42,7 +42,7 @@ export function StatesTeaser() {
         </div>
 
         <div className="lg:col-span-7 flex justify-center items-center">
-          <div className="w-full max-w-[440px] p-4 bg-surface border border-line rounded-[--radius-card] flex items-center justify-center overflow-hidden">
+          <div className="w-full max-w-[28rem] p-4 bg-surface border border-line rounded-[--radius-card] flex items-center justify-center overflow-hidden">
             <IndiaMap mode="static" />
           </div>
         </div>

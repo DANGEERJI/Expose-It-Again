@@ -86,7 +86,7 @@ export function FilterChips({
       role="region"
       aria-label="Active filters"
       className={cn(
-        "w-full flex items-center gap-2 overflow-x-auto py-1 scrollbar-none select-none",
+        "w-full flex flex-nowrap md:flex-wrap items-center gap-2 overflow-x-auto md:overflow-visible py-1 scrollbar-none select-none",
         className
       )}
     >

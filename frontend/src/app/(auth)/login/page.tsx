@@ -143,7 +143,7 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <AuthSplitLayout>
-      <Suspense fallback={<div className="w-full max-w-[420px] h-[360px] animate-pulse bg-surface rounded-[--radius-card]" />}>
+      <Suspense fallback={<div className="w-full max-w-[26rem] h-[22.5rem] animate-pulse bg-surface rounded-[--radius-card]" />}>
         <LoginForm />
       </Suspense>
     </AuthSplitLayout>

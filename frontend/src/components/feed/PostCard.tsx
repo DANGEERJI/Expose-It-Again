@@ -70,7 +70,7 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
         {stateBadge && (
           <div className="shrink-0 flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium text-fg-muted bg-surface-2 border border-line/50">
             <MapPin className="w-3 h-3 text-accent" />
-            <span className="truncate max-w-[130px]">{stateBadge}</span>
+            <span className="truncate max-w-[8rem]">{stateBadge}</span>
           </div>
         )}
       </div>
@@ -116,7 +116,7 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
       )}
 
       {/* 5. Footer Row (Buttons sit above the stretched link) */}
-      <div className="relative z-10 mt-4 pt-3 border-t border-line/40 flex items-center justify-between gap-3">
+      <div className="relative z-10 mt-auto pt-3 border-t border-line/40 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {/* Upvote button */}
           <UpvoteButton

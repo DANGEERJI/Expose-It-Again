@@ -53,7 +53,7 @@ export default function IndiaOutlineMap() {
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full max-w-[480px] h-auto drop-shadow-md select-none pointer-events-none opacity-90 transition-opacity duration-300"
+        className="w-full max-w-[30rem] h-auto drop-shadow-md select-none pointer-events-none opacity-90 transition-opacity duration-300"
       >
         {/* State outlines */}
         <g>
