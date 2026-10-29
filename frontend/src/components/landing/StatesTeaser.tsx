@@ -4,10 +4,18 @@ import React from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 
-const IndiaOutlineMap = dynamic(
-  () => import("@/components/landing/IndiaOutlineMap"),
-  { ssr: false }
+const IndiaMap = dynamic(
+  () => import("@/components/map/IndiaMap").then((mod) => mod.IndiaMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full aspect-[500/580] flex items-center justify-center p-2">
+        <Skeleton className="w-full h-full rounded-[--radius-card]" />
+      </div>
+    ),
+  }
 );
 
 export function StatesTeaser() {
@@ -34,8 +42,8 @@ export function StatesTeaser() {
         </div>
 
         <div className="lg:col-span-7 flex justify-center items-center">
-          <div className="w-full max-w-[420px] aspect-[5/6] p-4 bg-surface border border-line rounded-[--radius-card] flex items-center justify-center overflow-hidden">
-            <IndiaOutlineMap />
+          <div className="w-full max-w-[440px] p-4 bg-surface border border-line rounded-[--radius-card] flex items-center justify-center overflow-hidden">
+            <IndiaMap mode="static" />
           </div>
         </div>
       </div>

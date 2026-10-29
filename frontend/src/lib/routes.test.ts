@@ -51,27 +51,39 @@ describe("routes and next validator", () => {
   });
 
   describe("getPostLoginRedirect", () => {
-    it("exports STATE_PICKER_ENABLED default as false in Phase 2", () => {
-      expect(STATE_PICKER_ENABLED).toBe(false);
+    it("exports STATE_PICKER_ENABLED as true in Phase 3", () => {
+      expect(STATE_PICKER_ENABLED).toBe(true);
     });
 
-    it("redirects to dashboard or validated next when STATE_PICKER_ENABLED is false", () => {
+    it("redirects to dashboard or validated next when statePickerEnabled is false", () => {
       // Without next param
       expect(getPostLoginRedirect({ hideStatePicker: false }, null, false)).toBe("/dashboard");
       // With next param
       expect(getPostLoginRedirect({ hideStatePicker: false }, "/explore", false)).toBe("/explore");
       // Even if hideStatePicker is true
       expect(getPostLoginRedirect({ hideStatePicker: true }, "/post/abc", false)).toBe("/post/abc");
+      // Drops invalid next
+      expect(getPostLoginRedirect({ hideStatePicker: false }, "//evil.com", false)).toBe("/dashboard");
     });
 
-    it("redirects to pick-state when STATE_PICKER_ENABLED is true and hideStatePicker is false", () => {
-      expect(getPostLoginRedirect({ hideStatePicker: false }, null, true)).toBe("/pick-state");
+    it("handles hide=false + next -> /pick-state?next=...", () => {
       expect(getPostLoginRedirect({ hideStatePicker: false }, "/explore", true)).toBe("/pick-state?next=%2Fexplore");
+      expect(getPostLoginRedirect({ hideStatePicker: false }, "/post/42", true)).toBe("/pick-state?next=%2Fpost%2F42");
     });
 
-    it("bypasses pick-state when STATE_PICKER_ENABLED is true but hideStatePicker is true", () => {
-      expect(getPostLoginRedirect({ hideStatePicker: true }, null, true)).toBe("/dashboard");
+    it("handles hide=true + next -> next", () => {
       expect(getPostLoginRedirect({ hideStatePicker: true }, "/explore", true)).toBe("/explore");
+      expect(getPostLoginRedirect({ hideStatePicker: true }, "/post/42", true)).toBe("/post/42");
+    });
+
+    it("handles hide=true no next -> /dashboard", () => {
+      expect(getPostLoginRedirect({ hideStatePicker: true }, null, true)).toBe("/dashboard");
+      expect(getPostLoginRedirect({ hideStatePicker: true }, undefined, true)).toBe("/dashboard");
+    });
+
+    it("drops invalid next redirect safely", () => {
+      expect(getPostLoginRedirect({ hideStatePicker: false }, "//evil.com", true)).toBe("/pick-state");
+      expect(getPostLoginRedirect({ hideStatePicker: true }, "https://malicious.org", true)).toBe("/dashboard");
     });
   });
 });

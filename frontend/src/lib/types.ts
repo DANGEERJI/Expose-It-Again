@@ -1,5 +1,5 @@
 /**
- * TypeScript types mirroring the ExposeIT API Contract.
+ * TypeScript types mirroring the ExposeIt API Contract.
  */
 
 export type Category =
@@ -45,6 +45,8 @@ export interface StateSummaryResponse {
   name: string;
   postCount: number;
 }
+
+export type StateSummary = StateSummaryResponse;
 
 export interface CommentResponse {
   id: string;
@@ -108,3 +110,5 @@ export interface PostCreateRequest {
 export interface CommentCreateRequest {
   content: string;
 }
+
+

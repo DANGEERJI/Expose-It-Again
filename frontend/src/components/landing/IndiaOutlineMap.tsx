@@ -1,23 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { geoMercator, geoPath } from "d3-geo";
 import {
-  geoMercator,
-  geoPath,
-  geoArea,
-  type ExtendedFeature,
-  type ExtendedFeatureCollection,
-} from "d3-geo";
-
-interface StateFeature extends ExtendedFeature {
-  type: "Feature";
-  properties: { code: string; name: string };
-}
-
-interface StateFeatureCollection extends ExtendedFeatureCollection {
-  type: "FeatureCollection";
-  features: StateFeature[];
-}
+  loadIndiaGeoJSON,
+  type StateFeatureCollection,
+} from "@/lib/geo/geojson";
 
 // 5 decorative coordinates across India: [lat, lon]
 const DECORATIVE_DOTS: [number, number][] = [
@@ -33,27 +21,8 @@ export default function IndiaOutlineMap() {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    fetch("/geo/india-states.simplified.geojson")
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load map data");
-        return res.json();
-      })
-      .then((data: StateFeatureCollection) => {
-        // Defensively ensure RFC 7946 winding order (exterior ring counter-clockwise on sphere)
-        data.features.forEach((feature) => {
-          if (feature.geometry && geoArea(feature) > 2 * Math.PI) {
-            const geom = feature.geometry;
-            if (geom.type === "Polygon") {
-              geom.coordinates.forEach((ring) => ring.reverse());
-            } else if (geom.type === "MultiPolygon") {
-              geom.coordinates.forEach((poly) => {
-                poly.forEach((ring) => ring.reverse());
-              });
-            }
-          }
-        });
-        setGeoData(data);
-      })
+    loadIndiaGeoJSON()
+      .then((data) => setGeoData(data))
       .catch(() => setHasError(true));
   }, []);
 

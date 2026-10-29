@@ -22,7 +22,7 @@ export function validateNextPath(next?: string | null): string | null {
   return null;
 }
 
-export const STATE_PICKER_ENABLED = false;
+export const STATE_PICKER_ENABLED = true;
 
 export function getPostLoginRedirect(
   prefs?: { hideStatePicker?: boolean },
