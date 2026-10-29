@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -54,6 +55,31 @@ public class PostController {
         return ResponseEntity.status(HttpStatus.CREATED).body(createdPost);
     }
 
+    /**
+     * Unified feed endpoint with combinable filters.
+     */
+    @GetMapping
+    public ResponseEntity<PagedResponse<PostResponse>> getPosts(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) List<String> categories,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lon,
+            @RequestParam(required = false) Double radiusKm,
+            @RequestParam(required = false) String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Principal principal
+    ) {
+        validatePagination(page, size);
+        String currentUsername = principal != null ? principal.getName() : null;
+        return ResponseEntity.ok(postService.getPosts(q, categories, state, lat, lon, radiusKm, sort, page, size, currentUsername));
+    }
+
+    /**
+     * @deprecated Kept for backward compatibility. Use GET /api/posts?sort=top instead.
+     */
+    @Deprecated
     @GetMapping("/trending")
     public ResponseEntity<PagedResponse<PostResponse>> getGlobalTrending(
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page must be greater than or equal to 0") int page,
@@ -65,6 +91,10 @@ public class PostController {
         return ResponseEntity.ok(postService.getGlobalTrending(page, size, currentUsername));
     }
 
+    /**
+     * @deprecated Kept for backward compatibility. Use GET /api/posts?sort=latest instead.
+     */
+    @Deprecated
     @GetMapping("/latest")
     public ResponseEntity<PagedResponse<PostResponse>> getLatest(
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page must be greater than or equal to 0") int page,
@@ -76,6 +106,10 @@ public class PostController {
         return ResponseEntity.ok(postService.getLatest(page, size, currentUsername));
     }
 
+    /**
+     * @deprecated Kept for backward compatibility. Use GET /api/posts?lat=..&lon=..&radiusKm=.. instead.
+     */
+    @Deprecated
     @GetMapping({"/nearby", "/nearby/trending"})
     public ResponseEntity<PagedResponse<PostResponse>> getNearbyTrending(
             @RequestParam @DecimalMin(value = "-90.0", message = "lat must be between -90 and 90") @DecimalMax(value = "90.0", message = "lat must be between -90 and 90") double lat,
@@ -90,6 +124,10 @@ public class PostController {
         return ResponseEntity.ok(postService.getNearby(lat, lon, radiusKm, page, size, currentUsername));
     }
 
+    /**
+     * @deprecated Kept for backward compatibility. Use GET /api/posts?categories=.. instead.
+     */
+    @Deprecated
     @GetMapping("/filter")
     public ResponseEntity<PagedResponse<PostResponse>> getByCategory(
             @RequestParam @NotEmpty(message = "categories cannot be empty") Set<PostCategory> categories,
@@ -103,6 +141,10 @@ public class PostController {
         return ResponseEntity.ok(postService.getPostByCategory(categoryNames, page, size, currentUsername));
     }
 
+    /**
+     * @deprecated Kept for backward compatibility. Use GET /api/posts?q=.. instead.
+     */
+    @Deprecated
     @GetMapping("/search")
     public ResponseEntity<PagedResponse<PostResponse>> getPostByKeyword(
             @RequestParam @NotBlank(message = "keyword cannot be blank") @Size(max = 100, message = "keyword cannot exceed 100 characters") String keyword,

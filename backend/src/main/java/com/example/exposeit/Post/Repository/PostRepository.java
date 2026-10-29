@@ -14,6 +14,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PostRepository extends JpaRepository<Post, UUID> {
+    public interface StatePostCountView {
+        String getState();
+        long getPostCount();
+    }
+
     @Modifying(clearAutomatically = true)
     @Query("UPDATE Post p SET p.likes = p.likes + 1 WHERE p.id = :postId")
     void incrementLikes(@Param("postId") UUID postId);
@@ -83,6 +88,12 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 
     @Query("SELECT p FROM Post p JOIN FETCH p.author WHERE (:lastId IS NULL OR p.id > :lastId) ORDER BY p.id ASC")
     List<Post> findNextChunkKeyset(@Param("lastId") UUID lastId, Pageable pageable);
+
+    @Query("SELECT p FROM Post p WHERE p.state IS NULL AND (:lastId IS NULL OR p.id > :lastId) ORDER BY p.id ASC")
+    List<Post> findNextNullStateChunkKeyset(@Param("lastId") UUID lastId, Pageable pageable);
+
+    @Query("SELECT p.state AS state, COUNT(p) AS postCount FROM Post p WHERE p.state IS NOT NULL GROUP BY p.state")
+    List<StatePostCountView> countPostsGroupedByState();
 
     @Query("SELECT p FROM Post p JOIN FETCH p.author WHERE p.id = :id")
     Optional<Post> findByIdWithAuthor(@Param("id") UUID id);

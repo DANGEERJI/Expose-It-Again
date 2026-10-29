@@ -33,6 +33,9 @@ public class PostDocument {
     private Double latitude;
     private Double longitude;
 
+    @Field(type = FieldType.Keyword)
+    private String state;
+
     @org.springframework.data.elasticsearch.annotations.GeoPointField
     private org.springframework.data.elasticsearch.core.geo.GeoPoint location;
 

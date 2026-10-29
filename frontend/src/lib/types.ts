@@ -3,11 +3,12 @@
  */
 
 export type Category =
-  | "ACCIDENT"
-  | "ROAD_DAMAGE"
+  | "EDUCATION"
   | "GARBAGE"
-  | "STREET_LIGHT"
-  | "WATER_LEAKAGE"
+  | "INFRASTRUCTURE"
+  | "WATER_SUPPLY"
+  | "CORRUPTION"
+  | "PUBLIC_TRANSPORT"
   | "OTHER";
 
 export type MediaType = "IMAGE" | "VIDEO";
@@ -24,13 +25,23 @@ export interface PostResponse {
   description: string;
   latitude: number;
   longitude: number;
+  state?: string | null;
+  stateName?: string | null;
   categories: Category[];
-  media: PostMediaResponse[];
+  media?: PostMediaResponse[];
+  mediaFiles?: string[];
   likes: number;
   commentCount: number;
   likedByMe: boolean;
-  userName: string;
+  authorName?: string;
+  userName?: string;
   createdAt: string; // ISO-8601 string
+}
+
+export interface StateSummaryResponse {
+  code: string;
+  name: string;
+  postCount: number;
 }
 
 export interface CommentResponse {
@@ -89,10 +100,9 @@ export interface PostCreateRequest {
   latitude: number;
   longitude: number;
   categories?: Category[];
-  mediaUrls?: string[];
+  mediaFiles?: string[];
 }
 
 export interface CommentCreateRequest {
   content: string;
 }
-

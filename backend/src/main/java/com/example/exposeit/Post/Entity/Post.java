@@ -17,7 +17,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Table(name="posts", indexes = {
-        @Index(name = "idx_post_author", columnList = "author_id")
+        @Index(name = "idx_post_author", columnList = "author_id"),
+        @Index(name = "idx_posts_state_created_at", columnList = "state, created_at DESC")
 })
 public class Post {
     @Id
@@ -32,6 +33,9 @@ public class Post {
 
     private Double latitude;
     private Double longitude;
+
+    @Column(length = 8)
+    private String state;
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "post_media_urls", joinColumns = @JoinColumn(name = "post_id"))

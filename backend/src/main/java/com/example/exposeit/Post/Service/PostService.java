@@ -1,10 +1,15 @@
 package com.example.exposeit.Post.Service;
 
+import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.query_dsl.TermsQueryField;
 import com.example.exposeit.Global.DTO.PagedResponse;
+import com.example.exposeit.Global.Exception.BadRequestException;
 import com.example.exposeit.Like.Exception.PostNotFoundException;
 import com.example.exposeit.Like.Repository.LikeRepository;
 import com.example.exposeit.Post.DTO.PostCreateRequest;
 import com.example.exposeit.Post.DTO.PostResponse;
+import com.example.exposeit.Post.Entity.IndianState;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Entity.PostCategory;
 import com.example.exposeit.Post.Entity.PostDocument;
@@ -44,17 +49,25 @@ public class PostService {
     private final UserRepository userRepository;
     private final LikeRepository likeRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final StateResolverService stateResolverService;
 
     @Transactional
     public PostResponse createPost(PostCreateRequest request, String username) {
         User author = userRepository.findByUserNameIgnoreCase(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found!"));
 
+        IndianState state = stateResolverService.resolve(request.getLatitude(), request.getLongitude())
+                .orElseThrow(() -> new BadRequestException(
+                        "Location must be within India",
+                        Map.of("latitude", "Location must be within India")
+                ));
+
         Post post = Post.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .latitude(request.getLatitude())
                 .longitude(request.getLongitude())
+                .state(state.getCode())
                 .mediaFiles(request.getMediaFiles())
                 .categories(request.getCategories())
                 .author(author)
@@ -67,134 +80,216 @@ public class PostService {
         return mapPostToResponse(savedPost, false);
     }
 
-    public PagedResponse<PostResponse> getGlobalTrending(int page, int size, String currentUsername) {
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(
-                Sort.Order.desc("likes"),
-                Sort.Order.desc("createdAtEpoch")
-        ));
-        Page<PostDocument> pageResult = esRepository.findAll(pageRequest);
-        List<UUID> orderedIds = pageResult.getContent().stream()
-                .map(PostDocument::getId)
+    public PagedResponse<PostResponse> getPosts(
+            String q,
+            List<String> categories,
+            String state,
+            Double lat,
+            Double lon,
+            Double radiusKm,
+            String sort,
+            int page,
+            int size,
+            String currentUsername
+    ) {
+        if (page < 0) {
+            throw new BadRequestException("page must be greater than or equal to 0");
+        }
+        if (size < 1 || size > 50) {
+            throw new BadRequestException("size must be between 1 and 50");
+        }
+        if ((long) (page + 1) * size > 10000) {
+            throw new BadRequestException("Pagination window (page + 1) * size cannot exceed 10,000");
+        }
+
+        final String trimmedQ = (q != null) ? q.trim() : null;
+        if (trimmedQ != null && trimmedQ.length() > 100) {
+            throw new BadRequestException("Search query 'q' cannot exceed 100 characters");
+        }
+        final boolean hasQ = (trimmedQ != null && !trimmedQ.isBlank());
+
+        // Validate categories
+        final Set<String> categoryNames = new LinkedHashSet<>();
+        if (categories != null && !categories.isEmpty()) {
+            for (String catItem : categories) {
+                if (catItem == null || catItem.isBlank()) continue;
+                String[] parts = catItem.split(",");
+                for (String part : parts) {
+                    String trimmedPart = part.trim();
+                    if (trimmedPart.isEmpty()) continue;
+                    try {
+                        PostCategory pc = PostCategory.valueOf(trimmedPart.toUpperCase());
+                        categoryNames.add(pc.name());
+                    } catch (IllegalArgumentException e) {
+                        throw new BadRequestException("Unknown category: " + trimmedPart);
+                    }
+                }
+            }
+        }
+
+        // Validate state
+        final IndianState indianState;
+        if (state != null && !state.isBlank()) {
+            indianState = IndianState.fromCode(state.trim());
+        } else {
+            indianState = null;
+        }
+
+        // Validate lat, lon, radiusKm
+        if ((lat != null && lon == null) || (lat == null && lon != null)) {
+            throw new BadRequestException("lat and lon must both be provided or neither");
+        }
+        if (lat != null) {
+            if (lat < -90.0 || lat > 90.0) {
+                throw new BadRequestException("lat must be between -90 and 90");
+            }
+            if (lon < -180.0 || lon > 180.0) {
+                throw new BadRequestException("lon must be between -180 and 180");
+            }
+            if (radiusKm == null) {
+                radiusKm = 10.0;
+            } else if (radiusKm < 0.1 || radiusKm > 100.0) {
+                throw new BadRequestException("radiusKm must be between 0.1 and 100");
+            }
+        }
+
+        // Validate sort
+        final String effectiveSort;
+        if (sort == null || sort.isBlank()) {
+            effectiveSort = hasQ ? "relevance" : "latest";
+        } else {
+            effectiveSort = sort.trim().toLowerCase();
+        }
+
+        if (!Set.of("latest", "top", "relevance").contains(effectiveSort)) {
+            throw new BadRequestException("Invalid sort: " + sort + ". Allowed values: latest, top, relevance");
+        }
+        if ("relevance".equals(effectiveSort) && !hasQ) {
+            throw new BadRequestException("sort=relevance is only allowed when search query 'q' is provided");
+        }
+
+        // Build ES bool query
+        final Double effectiveRadiusKm = radiusKm;
+        Query esQuery = Query.of(qb -> qb.bool(b -> {
+            if (hasQ) {
+                b.must(m -> m.multiMatch(mm -> mm
+                        .query(trimmedQ)
+                        .fields("title^3", "description")
+                        .fuzziness("AUTO")
+                ));
+            }
+            if (!categoryNames.isEmpty()) {
+                List<FieldValue> categoryFieldValues = categoryNames.stream()
+                        .map(FieldValue::of)
+                        .toList();
+                b.filter(f -> f.terms(t -> t
+                        .field("categories")
+                        .terms(TermsQueryField.of(tqf -> tqf.value(categoryFieldValues)))
+                ));
+            }
+            if (indianState != null) {
+                b.filter(f -> f.term(t -> t
+                        .field("state")
+                        .value(indianState.getCode())
+                ));
+            }
+            if (lat != null && lon != null) {
+                b.filter(f -> f.geoDistance(g -> g
+                        .field("location")
+                        .distance(effectiveRadiusKm + "km")
+                        .location(l -> l.latlon(ll -> ll.lat(lat).lon(lon)))
+                ));
+            }
+            return b;
+        }));
+
+        // Determine ES sort
+        Sort pageSort;
+        if ("relevance".equals(effectiveSort)) {
+            pageSort = Sort.by(Sort.Order.desc("_score"), Sort.Order.desc("createdAtEpoch"));
+        } else if ("top".equals(effectiveSort)) {
+            pageSort = Sort.by(Sort.Order.desc("likes"), Sort.Order.desc("createdAtEpoch"));
+        } else {
+            pageSort = Sort.by(Sort.Order.desc("createdAtEpoch"));
+        }
+
+        PageRequest pageRequest = PageRequest.of(page, size, pageSort);
+        NativeQuery nativeQuery = NativeQuery.builder()
+                .withQuery(esQuery)
+                .withPageable(pageRequest)
+                .build();
+
+        SearchHits<PostDocument> hits = elasticsearchOperations.search(nativeQuery, PostDocument.class);
+        List<UUID> orderedIds = hits.getSearchHits().stream()
+                .map(hit -> hit.getContent().getId())
                 .filter(Objects::nonNull)
                 .toList();
+
         List<PostResponse> content = hydratePosts(orderedIds, currentUsername);
-        return PagedResponse.of(content, pageResult);
+        return PagedResponse.of(content, page, size, hits.getTotalHits());
+    }
+
+    public PagedResponse<PostResponse> getGlobalTrending(int page, int size, String currentUsername) {
+        return getPosts(null, null, null, null, null, null, "top", page, size, currentUsername);
     }
 
     public PagedResponse<PostResponse> getLatest(int page, int size, String currentUsername) {
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAtEpoch"));
-        Page<PostDocument> pageResult = esRepository.findAll(pageRequest);
-        List<UUID> orderedIds = pageResult.getContent().stream()
-                .map(PostDocument::getId)
-                .filter(Objects::nonNull)
-                .toList();
-        List<PostResponse> content = hydratePosts(orderedIds, currentUsername);
-        return PagedResponse.of(content, pageResult);
+        return getPosts(null, null, null, null, null, null, "latest", page, size, currentUsername);
     }
 
     public PagedResponse<PostResponse> getNearby(double lat, double lon, double radiusKm, int page, int size, String currentUsername) {
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAtEpoch"));
-
-        NativeQuery query = NativeQuery.builder()
-                .withQuery(q -> q.geoDistance(g -> g
-                        .field("location")
-                        .distance(radiusKm + "km")
-                        .location(l -> l.latlon(ll -> ll.lat(lat).lon(lon)))
-                ))
-                .withPageable(pageRequest)
-                .build();
-
-        SearchHits<PostDocument> hits = elasticsearchOperations.search(query, PostDocument.class);
-        List<UUID> orderedIds = hits.getSearchHits().stream()
-                .map(hit -> hit.getContent().getId())
-                .filter(Objects::nonNull)
-                .toList();
-
-        List<PostResponse> content = hydratePosts(orderedIds, currentUsername);
-        long totalHits = hits.getTotalHits();
-        return PagedResponse.of(content, page, size, totalHits);
+        return getPosts(null, null, null, lat, lon, radiusKm, "latest", page, size, currentUsername);
     }
 
     public PagedResponse<PostResponse> getPostByCategory(Set<String> categories, int page, int size, String currentUsername) {
-        if (categories == null || categories.isEmpty()) {
-            return PagedResponse.of(Collections.emptyList(), page, size, 0);
-        }
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAtEpoch"));
-        Page<PostDocument> pageResult = esRepository.findByCategoriesIn(categories, pageRequest);
-        List<UUID> orderedIds = pageResult.getContent().stream()
-                .map(PostDocument::getId)
-                .filter(Objects::nonNull)
-                .toList();
-        List<PostResponse> content = hydratePosts(orderedIds, currentUsername);
-        return PagedResponse.of(content, pageResult);
+        List<String> categoryList = (categories != null) ? new ArrayList<>(categories) : null;
+        return getPosts(null, categoryList, null, null, null, null, "latest", page, size, currentUsername);
     }
 
     public PagedResponse<PostResponse> getPostByKeyword(String keyword, int page, int size, String currentUsername) {
-        if (keyword == null || keyword.isBlank()) {
-            return PagedResponse.of(Collections.emptyList(), page, size, 0);
-        }
-        PageRequest pageRequest = PageRequest.of(page, size);
-        NativeQuery query = NativeQuery.builder()
-                .withQuery(q -> q.multiMatch(m -> m
-                        .query(keyword)
-                        .fields("title^3", "description")
-                        .fuzziness("AUTO")
-                ))
-                .withPageable(pageRequest)
-                .build();
-
-        SearchHits<PostDocument> hits = elasticsearchOperations.search(query, PostDocument.class);
-        List<UUID> orderedIds = hits.getSearchHits().stream()
-                .map(hit -> hit.getContent().getId())
-                .filter(Objects::nonNull)
-                .toList();
-
-        List<PostResponse> content = hydratePosts(orderedIds, currentUsername);
-        long totalHits = hits.getTotalHits();
-        return PagedResponse.of(content, page, size, totalHits);
+        return getPosts(keyword, null, null, null, null, null, "relevance", page, size, currentUsername);
     }
 
-    public PostResponse getPostById(UUID id, String currentUsername) {
-        Post post = postRepository.findByIdWithAuthor(id)
-                .orElseThrow(() -> new PostNotFoundException("Post not found with ID: " + id));
+    public PostResponse getPostById(UUID postId, String currentUsername) {
+        Post post = postRepository.findByIdWithAuthor(postId)
+                .orElseThrow(() -> new PostNotFoundException("Post not found with ID: " + postId));
 
-        boolean likedByMe = false;
         UUID userId = getUserId(currentUsername);
+        boolean likedByMe = false;
         if (userId != null) {
-            likedByMe = likeRepository.findByPostIdAndUserId(id, userId).isPresent();
+            likedByMe = likeRepository.findByPostIdAndUserId(postId, userId).isPresent();
         }
+
         return mapPostToResponse(post, likedByMe);
     }
 
     @Transactional
-    public void deletePost(UUID id, String username) {
-        Post post = postRepository.findByIdWithAuthor(id)
-                .orElseThrow(() -> new PostNotFoundException("Post not found with ID: " + id));
+    public void deletePost(UUID postId, String currentUsername) {
+        Post post = postRepository.findByIdWithAuthor(postId)
+                .orElseThrow(() -> new PostNotFoundException("Post not found with ID: " + postId));
 
-        if (post.getAuthor() == null || !post.getAuthor().getUsername().equalsIgnoreCase(username)) {
-            throw new AccessDeniedException("You are not authorized to delete this post");
+        if (!post.getAuthor().getUsername().equalsIgnoreCase(currentUsername)) {
+            throw new AccessDeniedException("You are not allowed to delete this post");
         }
 
-        // Delete from Postgres (collections, likes, comments cascade on delete)
         postRepository.delete(post);
         postRepository.flush();
 
-        // Resilient cleanup in Elasticsearch and Redis (failures logged, do not roll back)
         try {
-            esRepository.deleteById(id);
-        } catch (Exception ex) {
-            log.warn("Failed to delete post {} from Elasticsearch: {}", id, ex.getMessage());
+            esRepository.deleteById(postId);
+        } catch (Exception e) {
+            log.error("Failed to delete post {} from Elasticsearch: {}", postId, e.getMessage());
         }
 
         try {
-            redisTemplate.delete("post:" + id + ":likeCount");
-        } catch (Exception ex) {
-            log.warn("Failed to delete post {} like count from Redis: {}", id, ex.getMessage());
+            redisTemplate.delete("post:likes:" + postId);
+        } catch (Exception e) {
+            log.error("Failed to delete like counter for post {} from Redis: {}", postId, e.getMessage());
         }
     }
 
     public List<PostResponse> hydratePosts(List<UUID> orderedIds, String currentUsername) {
-        if (orderedIds.isEmpty()) {
+        if (orderedIds == null || orderedIds.isEmpty()) {
             return Collections.emptyList();
         }
 
@@ -236,12 +331,22 @@ public class PostService {
                 ? new HashSet<>(post.getCategories())
                 : Collections.emptySet();
 
+        String stateCode = post.getState();
+        String stateName = null;
+        if (stateCode != null) {
+            stateName = IndianState.findByCode(stateCode)
+                    .map(IndianState::getName)
+                    .orElse(null);
+        }
+
         return PostResponse.builder()
                 .id(post.getId().toString())
                 .title(post.getTitle())
                 .description(post.getDescription())
                 .latitude(post.getLatitude())
                 .longitude(post.getLongitude())
+                .state(stateCode)
+                .stateName(stateName)
                 .mediaFiles(mediaList)
                 .categories(categories)
                 .authorName(post.getAuthor() != null ? post.getAuthor().getUsername() : null)

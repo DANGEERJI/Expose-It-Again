@@ -1,15 +1,18 @@
 package com.example.exposeit.post;
 
 import com.example.exposeit.Global.DTO.PagedResponse;
+import com.example.exposeit.Global.Exception.BadRequestException;
 import com.example.exposeit.Like.Repository.LikeRepository;
 import com.example.exposeit.Post.DTO.PostCreateRequest;
 import com.example.exposeit.Post.DTO.PostResponse;
+import com.example.exposeit.Post.Entity.IndianState;
 import com.example.exposeit.Post.Entity.Post;
 import com.example.exposeit.Post.Entity.PostCategory;
 import com.example.exposeit.Post.Entity.PostDocument;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.Post.Service.PostService;
+import com.example.exposeit.Post.Service.StateResolverService;
 import com.example.exposeit.User.Entity.Role;
 import com.example.exposeit.User.Entity.User;
 import com.example.exposeit.User.Repository.UserRepository;
@@ -20,8 +23,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHits;
@@ -60,6 +61,9 @@ class PostServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private StateResolverService stateResolverService;
+
     @InjectMocks
     private PostService postService;
 
@@ -78,13 +82,15 @@ class PostServiceTest {
     @Test
     void createPost_SavesToPostgresAndPublishesEvent() {
         when(userRepository.findByUserNameIgnoreCase("postauthor")).thenReturn(Optional.of(user));
+        when(stateResolverService.resolve(30.7333, 76.7794)).thenReturn(Optional.of(IndianState.IN_PB));
 
         Post savedPost = Post.builder()
                 .id(UUID.randomUUID())
                 .title("Pothole on Main St")
                 .description("Dangerous road hazard")
-                .latitude(37.7749)
-                .longitude(-122.4194)
+                .latitude(30.7333)
+                .longitude(76.7794)
+                .state("IN-PB")
                 .categories(Set.of(PostCategory.INFRASTRUCTURE))
                 .mediaFiles(List.of("https://example.com/img.jpg"))
                 .author(user)
@@ -98,8 +104,8 @@ class PostServiceTest {
         PostCreateRequest request = new PostCreateRequest();
         request.setTitle("Pothole on Main St");
         request.setDescription("Dangerous road hazard");
-        request.setLatitude(37.7749);
-        request.setLongitude(-122.4194);
+        request.setLatitude(30.7333);
+        request.setLongitude(76.7794);
         request.setCategories(Set.of(PostCategory.INFRASTRUCTURE));
         request.setMediaFiles(List.of("https://example.com/img.jpg"));
 
@@ -108,12 +114,33 @@ class PostServiceTest {
         assertNotNull(response);
         assertEquals("Pothole on Main St", response.getTitle());
         assertEquals("postauthor", response.getAuthorName());
+        assertEquals("IN-PB", response.getState());
+        assertEquals("Punjab", response.getStateName());
         assertEquals(0, response.getLikes());
         assertEquals(5, response.getCommentCount());
         assertFalse(response.isLikedByMe());
 
         verify(postRepository, times(1)).saveAndFlush(any(Post.class));
         verify(eventPublisher, times(1)).publishEvent(any(com.example.exposeit.Post.Event.PostCreatedEvent.class));
+    }
+
+    @Test
+    void createPost_LocationOutsideIndia_ThrowsBadRequest() {
+        when(userRepository.findByUserNameIgnoreCase("postauthor")).thenReturn(Optional.of(user));
+        when(stateResolverService.resolve(51.5074, -0.1278)).thenReturn(Optional.empty());
+
+        PostCreateRequest request = new PostCreateRequest();
+        request.setTitle("London pothole");
+        request.setDescription("Outside India");
+        request.setLatitude(51.5074);
+        request.setLongitude(-0.1278);
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                postService.createPost(request, "postauthor")
+        );
+        assertEquals("Location must be within India", ex.getMessage());
+        assertNotNull(ex.getErrors());
+        assertTrue(ex.getErrors().containsKey("latitude"));
     }
 
     @Test
@@ -124,8 +151,12 @@ class PostServiceTest {
                 .title("Trending Issue")
                 .build();
 
-        when(esRepository.findAll(any(PageRequest.class)))
-                .thenReturn(new PageImpl<>(List.of(doc)));
+        SearchHits<PostDocument> searchHits = mock(SearchHits.class);
+        SearchHit<PostDocument> searchHit = mock(SearchHit.class);
+        when(searchHit.getContent()).thenReturn(doc);
+        doReturn(List.of(searchHit)).when(searchHits).getSearchHits();
+        when(searchHits.getTotalHits()).thenReturn(1L);
+        when(elasticsearchOperations.search(any(Query.class), eq(PostDocument.class))).thenReturn(searchHits);
 
         Post postEntity = Post.builder()
                 .id(postId)
@@ -133,6 +164,7 @@ class PostServiceTest {
                 .description("Accurate desc")
                 .likes(10)
                 .commentCount(3)
+                .state("IN-PB")
                 .author(user)
                 .categories(Set.of(PostCategory.INFRASTRUCTURE))
                 .createdAt(Instant.now())
@@ -147,6 +179,8 @@ class PostServiceTest {
 
         assertEquals(1, results.content().size());
         assertEquals("Trending Issue Postgres", results.content().get(0).getTitle());
+        assertEquals("IN-PB", results.content().get(0).getState());
+        assertEquals("Punjab", results.content().get(0).getStateName());
         assertEquals(10, results.content().get(0).getLikes());
         assertEquals(3, results.content().get(0).getCommentCount());
         assertTrue(results.content().get(0).isLikedByMe());
@@ -184,12 +218,45 @@ class PostServiceTest {
     }
 
     @Test
-    void getPostsByCategories_EmptyOrNullCategories_ReturnsEmptyList() {
-        PagedResponse<PostResponse> resultNull = postService.getPostByCategory(null, 0, 10, null);
-        assertTrue(resultNull.content().isEmpty());
+    void getPosts_ValidationRules() {
+        // page < 0
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, null, null, null, null, -1, 10, null));
 
-        PagedResponse<PostResponse> resultEmpty = postService.getPostByCategory(Collections.emptySet(), 0, 10, null);
-        assertTrue(resultEmpty.content().isEmpty());
+        // size < 1 or > 50
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, null, null, null, null, 0, 0, null));
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, null, null, null, null, 0, 51, null));
+
+        // pagination window > 10000
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, null, null, null, null, 500, 25, null));
+
+        // q > 100 chars
+        String longQ = "a".repeat(101);
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(longQ, null, null, null, null, null, null, 0, 10, null));
+
+        // unknown category
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, List.of("UNKNOWN_CAT"), null, null, null, null, null, 0, 10, null));
+
+        // unknown state code
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, "IN-XX", null, null, null, null, 0, 10, null));
+
+        // lat without lon
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, 30.0, null, null, null, 0, 10, null));
+
+        // lon without lat
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, null, 76.0, null, null, 0, 10, null));
+
+        // sort=relevance without q
+        assertThrows(BadRequestException.class, () ->
+                postService.getPosts(null, null, null, null, null, null, "relevance", 0, 10, null));
     }
 
     @Test
@@ -229,7 +296,7 @@ class PostServiceTest {
         assertDoesNotThrow(() -> postService.deletePost(postId, "postauthor"));
         verify(postRepository).delete(post);
         verify(esRepository).deleteById(postId);
-        verify(redisTemplate).delete("post:" + postId + ":likeCount");
+        verify(redisTemplate).delete("post:likes:" + postId);
     }
 
     @Test

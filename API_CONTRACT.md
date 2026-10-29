@@ -169,6 +169,8 @@ All exceptions return a consistent JSON schema across security filters and MVC c
   "description": "Severe road damage near market",
   "latitude": 30.7699,
   "longitude": 76.5756,
+  "state": "IN-PB",
+  "stateName": "Punjab",
   "categories": ["INFRASTRUCTURE"],
   "mediaFiles": [],
   "likes": 0,
@@ -179,7 +181,7 @@ All exceptions return a consistent JSON schema across security filters and MVC c
 }
 ```
 - **Errors**:
-  - `400 Bad Request`: Missing mandatory lat/lon, invalid category enum, or title out of bounds.
+  - `400 Bad Request`: Missing mandatory lat/lon, invalid category enum, title out of bounds, or location outside India (`Location must be within India`).
   - `429 Too Many Requests`: Spam limit exceeded.
 
 #### `GET /api/posts/{id}`
@@ -192,6 +194,8 @@ All exceptions return a consistent JSON schema across security filters and MVC c
   "description": "Severe road damage near market",
   "latitude": 30.7699,
   "longitude": 76.5756,
+  "state": "IN-PB",
+  "stateName": "Punjab",
   "categories": ["INFRASTRUCTURE"],
   "mediaFiles": [],
   "likes": 0,
@@ -212,61 +216,77 @@ All exceptions return a consistent JSON schema across security filters and MVC c
   - `403 Forbidden`: Authenticated user is not the author.
   - `404 Not Found`: Post does not exist.
 
-#### `GET /api/posts/trending`
+#### `GET /api/posts` (Unified Feed)
 - **Auth required**: `access_token` cookie
-- **Query Params**: `page` (default 0), `size` (default 20, max 50). Ordered by `likes DESC, createdAtEpoch DESC`.
+- **Query Params** (all optional, combinable):
+  - `q`: Search string (<= 100 chars, trimmed; blank = ignored). Multi-match on `title^3` + `description` with fuzziness `AUTO`.
+  - `categories`: Repeated or comma-separated `PostCategory` values ("any of"). Unknown value -> 400.
+  - `state`: One `IndianState` ISO 3166-2:IN code (e.g. `IN-PB`). Unknown code -> 400.
+  - `lat`, `lon`: Center coordinates for geo-search (-90 to 90, -180 to 180). Must provide both or neither (else 400).
+  - `radiusKm`: Search radius in km (0.1 to 100, default 10.0).
+  - `sort`: `latest`, `top`, or `relevance`. `relevance` requires `q` (else 400). Defaults to `relevance` if `q` present, else `latest`.
+  - `page`: Page index (default 0, >= 0).
+  - `size`: Page size (default 20, 1 <= size <= 50). Window `(page + 1) * size <= 10000`.
+- **Success (200 OK)**: Returns `PagedResponse<PostResponse>` hydrated from Postgres (`likes`, `commentCount`, `likedByMe`, `state`, `stateName`).
+
+#### `GET /api/posts/trending` *(Deprecated, kept for compatibility)*
+- **Auth required**: `access_token` cookie
+- **Query Params**: `page` (default 0), `size` (default 20, max 50).
+- **Behavior**: Delegates to unified feed with `sort=top`.
 - **Success (200 OK)**: Returns `PagedResponse<PostResponse>`.
 
-#### `GET /api/posts/latest`
+#### `GET /api/posts/latest` *(Deprecated, kept for compatibility)*
 - **Auth required**: `access_token` cookie
-- **Query Params**: `page` (default 0), `size` (default 20, max 50). Ordered by `createdAtEpoch DESC`.
-- **Success (200 OK)**:
-```json
-{
-  "content": [
-    {
-      "id": "544b2546-f009-4a3a-afa8-1ae4aac05b8b",
-      "title": "Spam check",
-      "description": "Testing rate limit",
-      "latitude": 30.7,
-      "longitude": 76.5,
-      "categories": ["OTHER"],
-      "mediaFiles": [],
-      "likes": 0,
-      "commentCount": 0,
-      "likedByMe": false,
-      "authorName": "danger_user",
-      "createdAt": "2026-10-29T05:13:40.609476Z"
-    }
-  ],
-  "number": 0,
-  "size": 2,
-  "totalElements": 30,
-  "totalPages": 15,
-  "last": false
-}
-```
-
-#### `GET /api/posts/nearby` (Alias: `/api/posts/nearby/trending`)
-- **Auth required**: `access_token` cookie
-- **Query Params**:
-  - `lat`: required double (-90 to 90)
-  - `lon`: required double (-180 to 180)
-  - `radiusKm`: double (0.1 to 100, default 10.0)
-  - `page`: int (default 0)
-  - `size`: int (default 20, max 50)
+- **Query Params**: `page` (default 0), `size` (default 20, max 50).
+- **Behavior**: Delegates to unified feed with `sort=latest`.
 - **Success (200 OK)**: Returns `PagedResponse<PostResponse>`.
-- **Errors**: `400 Bad Request` if coordinates are outside bounds.
 
-#### `GET /api/posts/filter`
+#### `GET /api/posts/nearby` (Alias: `/api/posts/nearby/trending`) *(Deprecated, kept for compatibility)*
+- **Auth required**: `access_token` cookie
+- **Query Params**: `lat`, `lon`, `radiusKm` (default 10.0), `page`, `size`.
+- **Behavior**: Delegates to unified feed with `lat`, `lon`, `radiusKm`, `sort=latest`.
+- **Success (200 OK)**: Returns `PagedResponse<PostResponse>`.
+
+#### `GET /api/posts/filter` *(Deprecated, kept for compatibility)*
 - **Auth required**: `access_token` cookie
 - **Query Params**: `categories` (Set of enum names), `page`, `size`.
+- **Behavior**: Delegates to unified feed with `categories`, `sort=latest`.
 - **Success (200 OK)**: Returns `PagedResponse<PostResponse>`.
 
-#### `GET /api/posts/search`
+#### `GET /api/posts/search` *(Deprecated, kept for compatibility)*
 - **Auth required**: `access_token` cookie
 - **Query Params**: `keyword` (1 to 100 chars), `page`, `size`.
+- **Behavior**: Delegates to unified feed with `q={keyword}`, `sort=relevance`.
 - **Success (200 OK)**: Returns `PagedResponse<PostResponse>`.
+
+---
+
+### 3.3 States Summary (`/api/states`)
+
+#### `GET /api/states`
+- **Auth required**: `access_token` cookie
+- **Behavior**: Returns array of all 36 Indian states and UTs with current post counts, sorted alphabetically by name. Counts aggregated from Postgres (`GROUP BY state`) and cached in-memory for 60 seconds.
+- **Success (200 OK)**:
+```json
+[
+  {
+    "code": "IN-AN",
+    "name": "Andaman and Nicobar Islands",
+    "postCount": 0
+  },
+  {
+    "code": "IN-AP",
+    "name": "Andhra Pradesh",
+    "postCount": 4
+  },
+  ...
+  {
+    "code": "IN-WB",
+    "name": "West Bengal",
+    "postCount": 12
+  }
+]
+```
 
 ---
 

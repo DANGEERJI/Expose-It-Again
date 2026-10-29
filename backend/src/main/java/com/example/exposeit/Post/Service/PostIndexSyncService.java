@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class PostIndexSyncService {
-    public static final int INDEX_VERSION = 2;
+    public static final int INDEX_VERSION = 3;
 
     private final PostRepository postRepository;
     private final PostElasticSearchRepository esRepository;
@@ -209,6 +209,7 @@ public class PostIndexSyncService {
                 .description(post.getDescription())
                 .latitude(post.getLatitude())
                 .longitude(post.getLongitude())
+                .state(post.getState())
                 .location(geoPoint)
                 .categories(stringCategories)
                 .mediaFiles(mediaList)

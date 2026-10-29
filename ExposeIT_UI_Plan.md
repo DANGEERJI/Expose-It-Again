@@ -1,0 +1,528 @@
+# ExposeIT — UI Build Plan (for Antigravity)
+
+Audience: Antigravity (AI coding agent). Owner: Danger.
+Goal: rebuild the ExposeIT frontend as a clean, modern, dark, responsive social-style civic app, plus the small backend additions the UI needs (state field, unified feed filter, state summary).
+
+The backend audit is finished. The API contract is in `API_CONTRACT.md` and the TypeScript types are in `frontend/src/lib/types.ts`. **Those two files are the source of truth for every request and response.**
+
+---
+
+## 0. Rules of engagement (read first, they apply to every phase)
+
+1. **Work one phase at a time** (Section 12). Do not start the next phase. Stop, write the report, commit.
+2. **Use only the IDs and names in this file.** Do not rename, merge or re-describe tasks. Reports must use the same IDs (`P1-03`, etc.).
+3. **Never invent API fields, endpoints or data.** If a screen needs something the contract does not provide, STOP that item, write it under "Contract gaps" in the report, and build the rest. No mock data in shipped code. No fake stats, testimonials, logos or counters anywhere.
+4. **Dependency whitelist (Section 4).** Do not add any other runtime dependency without writing it in the report first with a reason.
+5. **Read the docs before using Next.js APIs.** `frontend/AGENTS.md` warns that this Next version (16.x) differs from older training data. Check `node_modules/next/dist/docs/` for: middleware vs `proxy`, `useSearchParams` + Suspense, `next/font`, route groups, `next/dynamic` with `ssr: false` (only allowed inside client components).
+6. **No secrets.** Never read or print `.env`. No credentials in code, tests or reports.
+7. **No test-only code in production paths.** No `console.log` left behind. No `any` (use the types). No `dangerouslySetInnerHTML`.
+8. **Evidence rules.** Paste terminal output exactly as printed (no hand-edited timestamps/ids). Anything you could not run or see = `NOT RUN` + why. For every screen you build, save screenshots at **375, 768 and 1280 px wide** to `docs/ui/<phase>/` (if you cannot take screenshots, say `NOT RUN`). Do not claim a screen is responsive without them.
+9. **Report format** (`UI_REPORT_<phase>.md`): table first — `ID | required | DONE / PARTIAL / NOT DONE / NOT RUN | file:line proof` — then raw command outputs, then "Contract gaps", then "Deviations from the plan" (should be empty).
+10. At the end of every phase run: `npm run lint`, `npm run build`, `npm test` (and `mvnw test` + `mvnw test -Pintegration` when backend files changed). Test count must grow. `git status` must be clean. Commit message: `ui: <phase>`.
+
+---
+
+## 1. Scope
+
+### What exists in the backend (use it)
+Auth (register, login, refresh, logout, `GET /api/auth/me`), posts (create, get by id, delete own, feeds), upvotes (called "likes" in the API), comments with replies, users (`GET /api/users/{userName}`, `/posts`), rate limiting (429 + `Retry-After`).
+
+### What does NOT exist (do not build UI that pretends it does)
+Photo/video upload (the `mediaFiles` field exists but there is no upload), notifications, direct messages, editing posts or comments, reporting/moderation UI, email verification, password reset, place-name search/geocoding, verification/priority/government features. If a design element suggests these, leave it out.
+
+### Language
+UI says **"Upvote"** (icon: up-arrow) for what the API calls `likes`. Everything else uses plain civic wording ("issue", "report").
+
+---
+
+## 2. Decisions (already made, do not revisit)
+
+| ID | Decision |
+|---|---|
+| D-UI-1 | Dark theme only for now; tokens are structured so a light theme can be added later. |
+| D-UI-2 | One accent colour (ember orange). No gradients on text, no rainbow UI. Category colours are used only for small badges. |
+| D-UI-3 | State filtering is **server-side**: every post stores a `state` (ISO 3166-2:IN code, e.g. `IN-PB`) resolved from its coordinates when it is created. |
+| D-UI-4 | Posts outside India are rejected (400) at creation. |
+| D-UI-5 | One **unified feed endpoint** `GET /api/posts` with combinable filters; filters live in the URL. |
+| D-UI-6 | Post detail is a full page `/post/[id]` (not a modal). |
+| D-UI-7 | State picker after login: shown after every login unless the user ticked "Don't show this again"; "Skip" just continues to the dashboard. |
+| D-UI-8 | India states map is an SVG drawn from GeoJSON (d3-geo). The location pin picker is Leaflet on dark tiles. |
+| D-UI-9 | Nearby search uses **distance (radius in km)**, not geohash. |
+
+---
+
+## 3. PHASE 0A — Backend additions (do this first, backend only)
+
+Everything the UI needs from the server. Follow the existing conventions: feature packages, UUID keys, thin controllers, logic in services, Postgres is truth (ES/Redis are derived and rebuildable), errors are `ErrorResponse` JSON. Never edit migrations V1–V10 that already exist; the next free number goes first (expected `V10`, check the folder).
+
+### 3.1 Geo data (you download and prepare it yourself; the user places nothing)
+**Chosen source (do not shop around):** the **"States and Union Territories"** layer (all 36 states and UTs, sourced from LGD and Survey of India) published as a GeoJSON download in the GitHub releases of `yashveeeeeeer/india-geodata` (project page: `https://yashveeeeeer.github.io/india-geodata/`, which redirects to `yashveeeeeeer.github.io`). The repository name is spelled with six `e`s — copy the real URL from the release page instead of typing it.
+**Fallback only if the primary cannot be downloaded or fails the checks below:** `udit-001/india-maps-data` (per-state GeoJSON files incl. Jammu and Kashmir and Ladakh; merge them into one collection and dissolve any district-level geometry with `mapshaper -dissolve`).
+**Hard checks (script must assert them, and you paste the output):** exactly **36** features; **Jammu and Kashmir and Ladakh are two separate features**; **Telangana** is separate from Andhra Pradesh; **Dadra and Nagar Haveli and Daman and Diu is one merged feature**; **no feature is missing or duplicated** after mapping to the 36 codes below. If neither source passes, STOP and report exactly what failed — do not hand-edit geometry and do not substitute another dataset silently.
+- `P0-01` Write `tools/geo/prepare-geo.mjs` (Node; may call `npx mapshaper`). It downloads the chosen file to `tools/geo/raw/` (**git-ignored**; never commit the raw download), maps the raw feature names to the 36 canonical entries below (handle spelling variants such as Orissa/Odisha, Jammu & Kashmir, NCT of Delhi), asserts the hard checks above, prints any raw name it could not map and **exits non-zero** instead of guessing, then writes:
+  - `backend/src/main/resources/geo/india-states.geojson` (full resolution, used for point-in-polygon),
+  - `frontend/public/geo/india-states.simplified.geojson` (simplified to ≲ 300 KB with `mapshaper -simplify keep-shapes`, used for drawing and client-side checks).
+  Both files have properties `{ "code": "IN-PB", "name": "Punjab" }` only. Commit the two outputs, the script and `DATA_SOURCES.md`.
+- `P0-02` Add `tools/geo/DATA_SOURCES.md`: exact download URL, licence **as stated by the source** (if the source does not state one, write "not stated by source"), download date, and this line: *"Boundaries should follow India's official external boundary (including Jammu & Kashmir and Ladakh as depicted by the Survey of India). Dev-stage dataset; re-verify before any public launch."*
+
+Canonical states/UTs (36). The backend enum `IndianState(code, name)` and the frontend constant must match this table exactly.
+
+| Code | Name | Code | Name |
+|---|---|---|---|
+| IN-AN | Andaman and Nicobar Islands | IN-MP | Madhya Pradesh |
+| IN-AP | Andhra Pradesh | IN-MZ | Mizoram |
+| IN-AR | Arunachal Pradesh | IN-NL | Nagaland |
+| IN-AS | Assam | IN-OD | Odisha |
+| IN-BR | Bihar | IN-PB | Punjab |
+| IN-CH | Chandigarh | IN-PY | Puducherry |
+| IN-CT | Chhattisgarh | IN-RJ | Rajasthan |
+| IN-DH | Dadra and Nagar Haveli and Daman and Diu | IN-SK | Sikkim |
+| IN-DL | Delhi | IN-TN | Tamil Nadu |
+| IN-GA | Goa | IN-TG | Telangana |
+| IN-GJ | Gujarat | IN-TR | Tripura |
+| IN-HP | Himachal Pradesh | IN-UP | Uttar Pradesh |
+| IN-HR | Haryana | IN-UK | Uttarakhand |
+| IN-JH | Jharkhand | IN-WB | West Bengal |
+| IN-JK | Jammu and Kashmir | IN-LA | Ladakh |
+| IN-KA | Karnataka | IN-LD | Lakshadweep |
+| IN-KL | Kerala | IN-MH | Maharashtra |
+| IN-ML | Meghalaya | IN-MN | Manipur |
+
+### 3.2 State resolver and post state
+- `P0-03` `IndianState` enum (code, name, lookup by code, `fromCode` throws a validation exception for unknown codes).
+- `P0-04` `StateResolverService` using JTS (`jts-core` + a GeoJSON reader): load the resource once at startup (fail fast with a clear error if it is missing or not 36 features), build an `STRtree` of `PreparedGeometry`. `resolve(lat, lon)` returns the containing state; if no polygon contains the point, return the **nearest state within 0.25°** (coastlines and simplification) else empty.
+- `P0-05` `PostService.createPost` resolves the state; empty → 400 `ErrorResponse` with message `Location must be within India` and `errors: {"latitude": "..."}`. Saves `state` on the `Post` entity and on the `PostDocument` (keyword).
+- `P0-06` Migration `V10__add_post_state.sql`: `ALTER TABLE posts ADD COLUMN state VARCHAR(8);` + index `(state, created_at DESC)`. Column stays nullable for legacy rows; **new posts always have a state**.
+- `P0-07` Startup backfill job (guarded by `exposeit.geo.backfill-on-startup=true`, never crashes startup): keyset batches of 500 posts where `state IS NULL`, resolve and save, log counts only. Posts that resolve to nothing stay `NULL` and are logged once as a count.
+- `P0-08` Bump the ES index version (the F-05 mechanism) so `state` is mapped; startup recreates and reindexes. The reindex and the repair job must write `state` too.
+- `P0-09` `PostResponse` gains `state` (code, nullable) and `stateName` (nullable). Update `types.ts`, `API_CONTRACT.md` and every existing test/mapping.
+
+### 3.3 Unified feed
+- `P0-10` `GET /api/posts` (authenticated) with **all optional, combinable** parameters:
+
+| Param | Rules |
+|---|---|
+| `q` | ≤ 100 chars, trimmed; blank = ignored. Multi-match on title (boost 3) + description, fuzziness AUTO. |
+| `categories` | repeated or comma-separated `PostCategory` values; "any of". Unknown value → 400. |
+| `state` | one `IndianState` code; unknown → 400. |
+| `lat`, `lon`, `radiusKm` | `lat` and `lon` together or neither (else 400). `radiusKm` default 10, 0.1–100. |
+| `sort` | `latest`, `top`, `relevance`. `relevance` only with `q`. Default: `relevance` if `q` else `latest`. |
+| `page`, `size` | same limits as today (`page ≥ 0`, `1 ≤ size ≤ 50`, `(page+1)*size ≤ 10000`). |
+
+  Sorting: `latest` = `createdAtEpoch DESC`; `top` = `likes DESC, createdAtEpoch DESC`; `relevance` = `_score DESC, createdAtEpoch DESC`. Build one ES bool query (must for `q`; filters for categories, state, geo_distance). Hydrate from Postgres exactly as the current feeds do (`likes`, `commentCount`, `likedByMe`, `state`). Response: `PagedResponse<PostResponse>`.
+- `P0-11` Existing endpoints (`/trending`, `/latest`, `/filter`, `/search`, `/nearby`, `/nearby/trending`) stay, now as thin delegates to the same service method. Mark them "deprecated, kept for compatibility" in `API_CONTRACT.md`. The new frontend must call **only** `GET /api/posts`.
+
+### 3.4 States summary
+- `P0-12` `GET /api/states` (authenticated) → array of **all 36** `{ "code", "name", "postCount" }` sorted by name; zero counts included; counts from Postgres (`GROUP BY state`), cached 60 s in memory. Used by the India map shading and tooltips.
+
+### 3.5 Tests and checks (backend)
+- `P0-13` Unit tests for `StateResolverService` using the **full-resolution** file. Expected results: (30.7333, 76.7794) Chandigarh → IN-CH · (30.7046, 76.7179) Mohali → IN-PB · (19.0760, 72.8777) Mumbai → IN-MH · (28.6139, 77.2090) Delhi → IN-DL · (12.9716, 77.5946) Bengaluru → IN-KA · (34.0837, 74.7973) Srinagar → IN-JK · (34.1526, 77.5771) Leh → IN-LA · (11.6234, 92.7265) Port Blair → IN-AN · (20.4283, 72.8397) Daman → IN-DH · (51.5074, -0.1278) London → empty · (15.0, 68.0) Arabian Sea far offshore → empty. If any expected state is wrong, report it and **do not edit the expectations to match** — tell the user the dataset needs checking.
+- `P0-14` Integration tests (Testcontainers): create post in Punjab → response has `state=IN-PB`; create post in London → 400; `GET /api/posts?state=IN-PB&categories=GARBAGE&q=pothole` returns only matching posts; `lat` without `lon` → 400; `sort=relevance` without `q` → 400; `GET /api/states` returns 36 entries and counts match; backfill resolves legacy rows.
+- `P0-15` Raw curl output for: unified feed with each filter alone and combined, `/api/states`, post-outside-India 400, invalid `state` 400.
+
+---
+
+## 4. Tech stack and structure (frontend)
+
+Already installed: Next 16.2.x, React 19.2, Tailwind 4, axios, leaflet, react-leaflet 5, vitest, React Testing Library.
+
+**Allowed new runtime dependencies (nothing else):**
+`@tanstack/react-query` (v5), `react-hook-form`, `zod`, `@hookform/resolvers`, `lucide-react`, `clsx`, `tailwind-merge`, `class-variance-authority`, `sonner`, `d3-geo` (+ `@types/d3-geo`), `@radix-ui/react-dialog`, `@radix-ui/react-tooltip`, `@radix-ui/react-dropdown-menu`.
+**Allowed dev dependencies:** `msw`, `@playwright/test`, `@testing-library/user-event`.
+No component libraries (no MUI, Chakra, shadcn CLI output copied wholesale), no CSS-in-JS, no framer-motion (use CSS transitions).
+
+```
+frontend/src/
+  app/
+    layout.tsx                  root: fonts, <Providers/>, <Toaster/>, metadata
+    globals.css                 Tailwind + tokens (Section 5)
+    page.tsx                    landing
+    (auth)/login/page.tsx
+    (auth)/register/page.tsx
+    (app)/layout.tsx            auth gate + AppShell
+    (app)/pick-state/page.tsx
+    (app)/dashboard/page.tsx    Home feed
+    (app)/explore/page.tsx
+    (app)/create/page.tsx
+    (app)/post/[id]/page.tsx
+    (app)/u/[userName]/page.tsx
+    not-found.tsx, error.tsx
+  components/
+    ui/        Button IconButton Input Textarea Badge Chip Avatar Card Skeleton Sheet Dialog ConfirmDialog Tooltip Segmented EmptyState ErrorState Spinner Logo
+    layout/    AppShell SideNav BottomNav TopBar RightRail
+    landing/   Hero HowItWorks CategoryGrid StatesTeaser CtaBand Footer
+    auth/      AuthCard AuthSplitLayout PasswordInput FormError
+    feed/      PostCard PostCardSkeleton FeedList FilterBar FilterChips FilterSheet SortToggle SearchInput
+    post/      PostHeader PostActions UpvoteButton PostMeta LocationMiniMap DeletePostDialog
+    comments/  CommentComposer CommentList CommentItem ReplyList
+    map/       IndiaMap StateTooltip StatePanel StateList LocationPicker
+    create/    PostForm CategoryPicker LocationField
+  lib/
+    axios.ts errors.ts types.ts           (exist; keep, extend only as needed)
+    api/       auth.ts posts.ts comments.ts users.ts states.ts
+    hooks/     useCurrentUser.ts usePostsFeed.ts usePost.ts useUpvote.ts useComments.ts useReplies.ts useCreatePost.ts useDeletePost.ts useStatesSummary.ts useFeedFilters.ts useGeolocation.ts useDebouncedValue.ts
+    geo/       states.ts (36 constant table + helpers), findStateByPoint.ts (d3-geo geoContains over the simplified file)
+    filters.ts            parse/serialize URL filters (Section 6)
+    queryKeys.ts  time.ts  avatar.ts  categories.ts  cn.ts  prefs.ts
+  proxy.ts or middleware.ts   (whichever the Next 16 docs require; see P1-06)
+```
+
+Delete the old `app/dashboard/page.tsx`, `components/CommentsSection.tsx` and `components/MapPicker.tsx` once their replacements exist (Phase 4/5/6), not before.
+
+---
+
+## 5. Design system
+
+### 5.1 Tokens (put in `globals.css`; exact values)
+```css
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #0B0D10;        /* app background */
+  --color-surface: #12151A;       /* cards, rails */
+  --color-surface-2: #181C22;     /* inputs, hovers */
+  --color-surface-3: #1F242C;     /* pressed, selected rows */
+  --color-line: #262C35;          /* borders */
+  --color-line-strong: #333B46;
+  --color-fg: #EDF0F4;            /* primary text */
+  --color-fg-muted: #A3ACB9;      /* secondary text */
+  --color-fg-subtle: #6F7886;     /* hints, placeholders */
+  --color-accent: #FF7A1A;
+  --color-accent-hover: #FF8F3D;
+  --color-accent-soft: rgb(255 122 26 / 0.12);
+  --color-accent-fg: #0B0D10;     /* text on accent buttons */
+  --color-success: #34D399;
+  --color-danger: #F87171;
+  --color-warning: #FBBF24;
+  --color-info: #60A5FA;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
+  --radius-card: 14px;
+  --radius-control: 10px;
+}
+:root { color-scheme: dark; }
+html { background: var(--color-canvas); color: var(--color-fg); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+```
+Fonts via `next/font/google`: **Inter** (body/UI, variable `--font-inter`) and **Space Grotesk** (display headings only, variable `--font-space-grotesk`). No other fonts anywhere.
+
+### 5.2 Rules
+- Surfaces are separated with **1 px borders (`border-line`)**, not heavy shadows. Allowed shadow: only on floating layers (sheet, dialog, tooltip, dropdown): `0 12px 40px rgb(0 0 0 / 0.5)`.
+- Radius: cards `rounded-[--radius-card]`, controls `rounded-[--radius-control]`, pills/chips `rounded-full`.
+- Spacing scale: Tailwind default (4 px base). Page padding: `px-4` mobile, `px-6` ≥ md. Card padding `p-4` (mobile) / `p-5`.
+- Type scale: display `font-display text-4xl md:text-6xl font-semibold tracking-tight` (landing hero only), page title `text-2xl font-semibold`, section title `text-lg font-semibold`, body `text-[15px] leading-6`, meta `text-[13px] text-fg-muted`.
+- Minimum touch target 44×44 px for anything tappable on mobile.
+- Focus: every interactive element shows `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`. Never remove outlines without a replacement.
+- Motion: 150 ms `ease-out` for hover/press, 200 ms for sheets and dialogs. Nothing loops except the skeleton shimmer and (landing only) the pulsing map dots. Everything respects `prefers-reduced-motion`.
+- Icons: `lucide-react`, 18 px inline / 20–24 px in nav, `strokeWidth 1.75`.
+- Buttons: `primary` (accent bg, `text-accent-fg`), `secondary` (surface-2 + border), `ghost`, `danger`. Sizes `sm` (h-9), `md` (h-11), `lg` (h-12). Loading state shows a spinner and disables the button; width must not jump.
+
+### 5.3 Categories (exact enum values from the backend)
+
+| Value | Label | Icon (lucide) | Badge colour |
+|---|---|---|---|
+| `EDUCATION` | Education | `GraduationCap` | `#60A5FA` |
+| `GARBAGE` | Garbage & Sanitation | `Trash2` | `#34D399` |
+| `INFRASTRUCTURE` | Roads & Infrastructure | `Construction` | `#FBBF24` |
+| `WATER_SUPPLY` | Water Supply | `Droplets` | `#22D3EE` |
+| `CORRUPTION` | Corruption | `ShieldAlert` | `#F87171` |
+| `PUBLIC_TRANSPORT` | Public Transport | `Bus` | `#A78BFA` |
+| `OTHER` | Other | `CircleHelp` | `#94A3B8` |
+
+A badge is: icon + label, text `fg`, background = colour at 14 % alpha, border = colour at 30 % alpha. Colour is never the only signal (icon + label always present).
+
+### 5.4 Avatar
+No images exist. Avatar = circle with the first letter (uppercase) of the username; colour picked deterministically from 8 palette hues by hashing the username; text is dark/white for AA contrast. Sizes 28/36/48/72.
+
+### 5.5 Loading, empty, error states (mandatory for every data view)
+- **Loading:** skeletons with the exact layout and height of the real content (no layout shift). Spinners only inside buttons.
+- **Empty:** icon + one sentence + one action (e.g. "No issues match these filters" → "Clear filters").
+- **Error:** message from `getErrorMessage(err)` + "Try again" button (refetch). 401 is handled globally by the axios interceptor, never shown as a screen error. 429: show "Slow down a little" with the `Retry-After` seconds when present.
+
+---
+
+## 6. Information architecture
+
+| Route | Access | Purpose |
+|---|---|---|
+| `/` | public | Landing. Authenticated visitors are redirected to `/dashboard`. |
+| `/login`, `/register` | public only | Authenticated visitors → `/dashboard`. Support `?next=/some/path`. |
+| `/pick-state` | auth | India map onboarding. |
+| `/dashboard` | auth | Home feed with search, filters, sort. |
+| `/explore` | auth | "Near a place" (map + radius) and "By state" (India map). |
+| `/create` | auth | Report an issue. |
+| `/post/[id]` | auth | Full post + comments. |
+| `/u/[userName]` | auth | Profile + that user's posts. |
+
+**`next` safety:** only accept a `next` value that starts with a single `/` and not `//` or `/\`; otherwise ignore it (open-redirect protection).
+
+**Navigation**
+- **Mobile (< md):** top bar (logo, search/filter on Home) + **bottom tab bar** with 4 items: Home, Explore, Create (centre, accent filled circle), Profile. Bottom bar respects `env(safe-area-inset-bottom)`; content gets bottom padding so nothing hides behind it.
+- **Tablet (md–lg):** left rail, icons only (72 px), tooltips on hover/focus.
+- **Desktop (≥ lg):** left rail 240 px (logo, Home, Explore, Create button, Profile, user mini-card with Log out) · centre column max 680 px · right rail 320 px (sticky): "Browse by state" top 5 states by `postCount` (links to `/dashboard?state=…`), category quick filters, small footer.
+
+**URL filter schema (Home):** `/dashboard?q=pothole&state=IN-PB&cat=GARBAGE,WATER_SUPPLY&sort=latest&lat=30.77&lon=76.57&r=10`
+- `lib/filters.ts` exports `parseFilters(searchParams)` and `serializeFilters(filters)`. Invalid or unknown values are **dropped silently** (never crash). `sort` defaults: `relevance` if `q` else `latest`. `lat`/`lon` are accepted only together. `r` clamped to 0.1–100 (default 10).
+- Filters are the single source of truth in the URL; components read from `useFeedFilters()` and update with `router.replace` (not `push`, to avoid history spam) except applying the filter sheet, which uses `push`.
+- Pages are not in the URL (infinite scroll).
+
+---
+
+## 7. Data layer
+
+- `lib/axios.ts` (exists, tested): keep. `withCredentials: true`; base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:8080/api`). Login/register/refresh/logout 401s are never refreshed. A failed refresh calls logout then redirects to `/login` only if not already on an auth page.
+- `lib/api/*.ts`: one function per endpoint, typed with `types.ts`; no component calls axios directly.
+- **React Query** (`app/providers.tsx`): `staleTime 30 s`, `retry` only for network/5xx (never 4xx, max 2), `refetchOnWindowFocus: false`. Query keys come from `lib/queryKeys.ts` (`feed(filters)`, `post(id)`, `comments(postId)`, `replies(commentId)`, `states`, `me`, `userPosts(userName)`).
+- **Feed:** `useInfiniteQuery`, page size 20, `getNextPageParam: last ? undefined : number + 1`. A changed filter is a new key; the previous request is aborted (React Query passes `signal` → axios).
+- **Upvote (optimistic):** `useUpvote(postId)` toggles using `POST/DELETE /api/posts/{id}/likes`. `onMutate` updates `likedByMe` and `likes` (±1) in **every** cached feed page, the post detail and the user posts; `onError` rolls back and shows a toast (429 → "Slow down a little"); `onSettled` does nothing (counts converge on the next fetch). The button is disabled while its mutation is in flight.
+- **Comments:** roots via `useInfiniteQuery` (size 10, "Load more" button, not auto-scroll); replies fetched on demand per comment with `useReplies(commentId)`. After creating a comment: append to the cached list (de-duplicate by `id`), `commentCount + 1` on the post. After deleting: remove from cache, `commentCount − (1 + number of loaded descendants)`, then `invalidateQueries(post)` after 1500 ms (the server count is eventually consistent).
+- **Create post:** on success navigate to `/post/{id}` (the single-post endpoint reads Postgres, so it is available immediately; the feed index may lag a few seconds) and invalidate `feed`.
+- **Delete post:** confirm dialog → `DELETE` → remove from caches → navigate to `/dashboard`.
+- **Auth:** `useCurrentUser()` = `GET /api/auth/me` (`staleTime Infinity`, invalidated on login/logout). **No identity in `localStorage`.** Allowed `localStorage` use: `exposeit:prefs:<userName>` = `{ hideStatePicker: boolean }` via `lib/prefs.ts` (try/catch around every access).
+- **Time:** `lib/time.ts` `timeAgo(iso)` using `Intl.RelativeTimeFormat`; tooltip/`title` shows the absolute local date-time. Used everywhere.
+
+---
+
+## 8. Screen specifications
+
+### 8.1 Landing `/` (public)
+Sections, in order:
+1. **Navbar** (sticky, `backdrop-blur`, border-bottom): `Logo` left; right: "Log in" (ghost) + "Get started" (primary). On mobile only the two buttons are shown (no hamburger).
+2. **Hero:** `display` headline, subtext, two CTAs ("Get started" → `/register`, "Log in" → `/login`). Right/behind: a decorative India outline drawn from `india-states.simplified.geojson` (dynamic import, `aria-hidden`, loads after first paint) with 5 softly pulsing accent dots at fixed, hard-coded decorative coordinates. If the file fails to load the hero still looks complete (subtle radial accent glow fallback).
+3. **How it works** — 3 cards: **Report** (title, description, category and an exact map pin), **Rally** (upvote and discuss), **Discover** (filter by state, category, distance or keyword).
+4. **What you can report** — grid of the 7 categories (icon + label from Section 5.3).
+5. **See your state** — non-interactive mini India map with a "Create an account to explore" button (reuse `IndiaMap` in `static` mode).
+6. **CTA band** and **Footer** (© ExposeIT, Log in, Register). No social links, no fake legal pages.
+
+Exact copy (use as written; do not add claims):
+- Headline: **"See the problem. Pin it. Make it impossible to ignore."**
+- Subtext: "ExposeIT is a civic issue platform for India. Pin problems in your neighbourhood to a map, upvote the ones that matter, and explore reports by state, category or distance."
+- CTA band: "Your street. Your city. Your voice." + "Get started".
+Forbidden: user counts, "trusted by", testimonials, "government action", "verified", "resolved" statistics, stock photos.
+
+### 8.2 Login / Register (public)
+- **Layout:** ≥ lg split screen: left brand panel (logo, one-line value statement, faint map-grid/India outline art), right form card (max-w 420). < lg: single centred card with logo above.
+- **Login fields:** username, password (show/hide toggle with `aria-pressed`), submit "Log in", link to register. `autocomplete="username"` / `"current-password"`.
+- **Register fields:** username, email, password (show/hide). Helper text under each: username "3–30 letters, numbers or underscores", password "8–72 characters". Live client validation with `zod` mirroring the backend rules (username `^[A-Za-z0-9_]{3,30}$`, valid email ≤ 255, password 8–72), shown **on blur and on submit**, not on every keystroke.
+- **Errors (must all be implemented and visible):**
+  - field errors from the backend `errors` map are attached to the matching field;
+  - `401` on login → form-level banner "Incorrect username or password";
+  - `409` on register → banner with the server message;
+  - `429` → banner "Too many attempts. Try again in N seconds." with a live countdown from `Retry-After`, submit disabled until it ends;
+  - network error → "Can't reach the server. Check your connection.";
+  - banner is `role="alert"`, danger tinted, with an icon; fields with errors get `aria-invalid` and a red border + message below.
+- **Submitting:** button spinner, fields disabled, no double submit.
+- **After login:** read `prefs.hideStatePicker`; `false` → `/pick-state` (carry `next` along), else `next` or `/dashboard`. **After register:** go to `/login` with a success banner "Account created. Log in to continue." (the API does not log you in).
+
+### 8.3 Pick state `/pick-state`
+- Full-height page, centred: title "Where do you want to look first?", subtitle "Pick a state to see its issues first. You can change this anytime."
+- `IndiaMap` (Section 9) large; below/side: "Skip for now" (secondary button) and a checkbox **"Don't show this after login"**.
+- Choosing a state: if the checkbox is ticked save `hideStatePicker=true`; navigate to `/dashboard?state=<code>`.
+- Skip: if ticked save the pref; navigate to `/dashboard` (no filter).
+- A small "or choose from a list" `StateList` (searchable) is always visible under the map (mobile: collapsed under a disclosure) — this is also the accessible, small-region and keyboard path.
+
+### 8.4 App shell
+`(app)/layout.tsx` calls `useCurrentUser()`. While loading: shell skeleton (nav + empty content). On 401 the interceptor redirects; do not render a "not logged in" screen. Includes a visually-hidden "Skip to content" link.
+
+### 8.5 Home `/dashboard`
+Top to bottom in the centre column:
+1. **Header bar** (sticky below the app bar on mobile, top of column on desktop): `SearchInput` (placeholder "Search issues", clear button, 300 ms debounce, Enter applies immediately, `role="search"`), **Filters** button (shows an accent badge with the count of active filters), `SortToggle` (`Latest | Top`; disabled "Relevance" state is shown automatically when `q` is set: segmented control becomes `Relevance | Latest | Top`).
+2. **FilterChips** row (horizontally scrollable on mobile): one chip per active filter, each with ✕ that removes only that filter immediately (updates URL, refetches):
+   - `State: Punjab`, `Category: Garbage & Sanitation` (one chip per category), `Near: 10 km of 30.77, 76.57` (if the point resolves to a state, append its name), `Search: "pothole"`, plus **Clear all** when ≥ 2 chips. Chips are links of semantics `button` with `aria-label="Remove filter State: Punjab"`.
+3. **Feed**: list of `PostCard`s, infinite scroll (IntersectionObserver sentinel with `rootMargin 400px`), loading more shows 2 skeleton cards; end of list shows "You're all caught up".
+4. Empty/error states per Section 5.5. Empty with filters → "No issues match these filters" + "Clear filters".
+- The **FilterSheet**: right drawer (≥ md, 420 px) / bottom sheet (< md, 85 vh, drag handle, scrollable body, sticky footer with "Reset" and "Show results"). Sections: **State** (searchable list + "Pick on map" opens a dialog with `IndiaMap`; "All India" option), **Category** (multi-select chips with icons), **Location** (button "Use my location", button "Pick on map" opening a `LocationPicker` dialog, radius slider 1–100 km step 1 with live label; "Remove location" link), **Sort**. The sheet edits a local draft; "Show results" applies it to the URL (`push`).
+
+### 8.6 PostCard (compact)
+Layout (top to bottom): header row (Avatar 36, author name linking to `/u/<name>`, `·` timeAgo, right-aligned state badge `MapPin + stateName` when present) → title (`font-semibold text-lg`, 2-line clamp) → description (3-line clamp, `text-fg-muted`) → category badges → footer row: **Upvote** (icon + count, accent when active), **Comments** (icon + count), **Share** (copies link, toast "Link copied"; uses `navigator.share` when available).
+- The whole card is one link to `/post/<id>` (stretched-link pattern); footer buttons sit above the link layer and do not navigate.
+- Hover (desktop): border `line-strong`, background `surface-2`. `aria-label` on icon buttons. Counts use `Intl.NumberFormat` compact notation ≥ 1000.
+- Never show the full description, comments or a map in the card.
+
+### 8.7 Post detail `/post/[id]`
+- Sticky top bar with a back button (`router.back()`, fallback `/dashboard`) and title "Issue".
+- **Header:** avatar, author, timeAgo, state badge. **Title** (`text-2xl font-semibold`), **full description** (`whitespace-pre-wrap`, rendered as text only, no auto-linking), category badges.
+- **Location card:** read-only Leaflet mini map (height 200, dark tiles, accent pin, no interactions except zoom buttons), text "lat, lon · State", link "Open in Google Maps" (`https://www.google.com/maps?q=<lat>,<lon>`, `target=_blank`, `rel="noopener noreferrer"`).
+- **Action bar:** Upvote, Comments (scrolls to the composer), Share; **Delete** (only when `author === currentUser`) inside a dropdown "⋯" → `ConfirmDialog` ("Delete this issue? This also removes its comments and upvotes. This cannot be undone.").
+- **Comments section** (8.8).
+- 404 → friendly "Issue not found" with a link home. 403/other errors → `ErrorState`.
+
+### 8.8 Comments
+- **Composer** (top): textarea (auto-grow, max 2000 chars with counter that turns danger colour at 1900+), "Comment" button disabled when empty/over limit/submitting; on 429 show inline "You're commenting too fast. Wait a moment." and re-enable after `Retry-After`.
+- **Root list:** newest first, 10 per page, "Load more comments" button (shows remaining count from `totalElements`).
+- **CommentItem:** avatar 28, author (link to profile), timeAgo, content (`whitespace-pre-wrap`), actions: **Reply**, **Delete** (own comments only, confirm dialog), and **"View N replies" / "Hide replies"** when `replyCount > 0`.
+- **Replies:** fetched when expanded (skeleton while loading). **Visual nesting is capped at 2 levels**: depth 0 = root, depth 1 = indented (`ml-8`, left border `line`), depth ≥ 2 rendered at the same indent as depth 1 with a small "↳ replying to @name" prefix. Reply composer appears inline under the comment being replied to; Escape closes it.
+- Empty: "No comments yet. Start the discussion."
+- Deleting a comment with replies: dialog text mentions "and its N replies" using `replyCount`.
+
+### 8.9 Create `/create`
+- Page title "Report an issue". Single column (max-w 640); on desktop the location map sits under the fields (no side-by-side).
+- **Fields** (`react-hook-form` + `zod`, same limits as the backend): Title (1–200, counter), Description (1–5000, counter), **Category** (`CategoryPicker`: chips, select 1–3, error if 0 or > 3), **Location** (`LocationField`): required.
+- **LocationField:** shows a `LocationPicker` map (height 320 mobile / 380 desktop). Nothing is pre-selected: Submit stays disabled until a pin exists. Buttons: "Use my location" (browser Geolocation; handle denied/unavailable with an inline message), and tap/click to place, drag to adjust. Below the map, a live line: `📍 Punjab` (client-side `findStateByPoint`) or, if it returns nothing, a danger message "This location is outside India. Pick a location within India." and Submit disabled. The server response is authoritative.
+- No photo upload UI. A muted note is allowed: "Photo uploads aren't available yet."
+- **Submit:** button spinner, fields disabled; errors from the backend `errors` map mapped to fields; 429 banner (5 posts per minute limit); success → toast "Issue reported" + navigate to `/post/<id>`.
+- Unsaved changes: `beforeunload` warning only when the form is dirty.
+
+### 8.10 Explore `/explore`
+`Segmented` control at top: **Near a place | By state** (state stored in the URL: `?view=near|state`).
+- **Near a place:** `LocationPicker` (map, with a radius circle) + radius slider (1–100 km) + "Use my location". Results come from `GET /api/posts` with `lat/lon/radiusKm` and `sort=latest`. Desktop: map left (sticky), results list right. Mobile: map on top (45 vh), results below as cards. Result markers are drawn on the map for the loaded page; hovering/tapping a card highlights its marker. Initial state before any pin: prompt "Drop a pin or use your location to see nearby issues." (no request is sent).
+  Button "Open in Home with these filters" → `/dashboard?lat=…&lon=…&r=…`.
+- **By state:** large `IndiaMap` with shading by `postCount`, legend, `StateList` beside/under it. Selecting a state shows `StatePanel` (name, issue count, button "See issues" → `/dashboard?state=<code>`).
+
+### 8.11 Profile `/u/[userName]`
+Header: avatar 72, `@userName`, "Joined <month year>", "N issues reported". Below: that user's posts as `PostCard`s (infinite). Own profile shows a **Log out** button (calls logout, clears the React Query cache, navigates to `/login`). Unknown user → "User not found".
+
+### 8.12 Global pages
+`not-found.tsx` ("This page doesn't exist", button home). `error.tsx` (client error boundary with "Try again").
+
+---
+
+## 9. `IndiaMap` component (spec)
+
+**Props:** `mode: 'select' | 'static'`, `counts?: Record<code, number>`, `selectedCode?: string | null`, `onSelect?(code)`, `onHover?(code | null)`, `className`.
+**Rendering:** `d3-geo` (`geoMercator` + `fitSize` on the whole collection) → one `<path>` per state in an SVG with `viewBox` (responsive, `width:100%`, preserve aspect). Dynamic-imported (`ssr: false`), GeoJSON loaded once and cached in module scope.
+**Visual:** state fill = `surface-2` baseline; with `counts`, a **single-hue ramp** of the accent (5 buckets by quantile of non-zero counts, alpha 0.18 → 0.65), zero = baseline. Stroke `line-strong` 0.6 px; hover: fill `accent-soft` stronger + stroke `accent` 1.2 px; selected: stroke `accent` 1.6 px + fill accent 0.35. Legend (5 swatches + "fewer → more issues") shown when `counts` is provided.
+**Interaction (select mode):**
+- Desktop (hover capable): floating **tooltip** follows the cursor with state name and, if counts exist, "N issues". Click selects immediately and calls `onSelect`.
+- Touch (no hover): first tap highlights and opens `StatePanel` (bottom card) with name, count and the primary button **"Show issues in <State>"**; this prevents accidental selection and makes tiny regions usable. Tapping elsewhere clears.
+- Every path has `role="button"`, `tabIndex=0`, `aria-label="<State name>, <N> issues"`, Enter/Space selects. Focus ring visible (stroke accent).
+- **Small regions:** Chandigarh, Delhi, Puducherry, Lakshadweep, Andaman and Nicobar Islands and Dadra and Nagar Haveli and Daman and Diu get an invisible 12 px hit stroke so they are tappable, **and** appear as chips under the map ("Small regions"). The `StateList` is the guaranteed fallback.
+- `static` mode: no handlers, `aria-hidden`, no tooltip.
+**Data:** codes and names come from the canonical table in `lib/geo/states.ts`; the GeoJSON `code` property must match (assert in dev and log a clear error if a feature code is unknown).
+
+`LocationPicker` (Leaflet, `react-leaflet`, dynamic import `ssr: false`): props `value: {lat, lon} | null`, `onChange`, `radiusKm?`, `markers?`, `height`. Dark tiles from `NEXT_PUBLIC_TILE_URL` (default CARTO Dark Matter `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png`) with the required attribution (OpenStreetMap contributors + CARTO) always visible. Initial view centred on India (`[22.5, 79]`, zoom 4), `minZoom 4`, `maxBounds [[5, 66], [38.5, 99]]`. Pin is a `L.divIcon` with an inline SVG in accent colour (no image assets, no unpkg). Click places, marker is draggable, optional `Circle` for `radiusKm` (accent stroke, 8 % fill). Leaflet CSS imported once in the client wrapper.
+
+---
+
+## 10. Cross-cutting requirements
+
+**Responsive:** design mobile-first; verify 375, 768, 1280. No horizontal scroll at any width (except the chip row). Sheets become bottom sheets under 768 px. Bottom nav ≥ 44 px targets.
+**Accessibility:** WCAG AA contrast; semantic landmarks (`header`, `nav`, `main`, `aside`); one `h1` per page; labels on all inputs; `aria-live="polite"` for toasts; `role="alert"` for form errors; dialogs trap focus (Radix); the map has a list alternative; icons-only buttons have `aria-label`; `prefers-reduced-motion` respected.
+**Performance:** maps and Leaflet are code-split; `next/font` only; no layout shift (skeletons match); `PostCard` is memoised; images: none. Target Lighthouse (mobile, production build) ≥ 90 performance on the landing page and ≥ 90 accessibility on every page — report actual numbers or `NOT RUN`.
+**Security:** all user text rendered as text; no `dangerouslySetInnerHTML`; external links `rel="noopener noreferrer"`; `next` redirect validated (Section 6); add basic headers in `next.config.ts` (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`); no tokens in JS.
+**Content:** plain, specific, no hype, no claims about features that do not exist (Section 1).
+
+---
+
+## 11. Testing and evidence
+- **Vitest + RTL (+ MSW for API):** `filters.ts` parse/serialize (invalid values dropped, defaults, `lat/lon` together), `time.ts`, `avatar.ts`, `findStateByPoint` (Chandigarh, Mumbai, Delhi, London → none), `useUpvote` optimistic update + rollback on error, `PostCard` (link target, upvote button doesn't navigate), login form error mapping (401, 429 countdown, field errors), `IndiaMap` select via click and keyboard.
+- **Playwright (Phase 7, needs the running stack):** register → login → pick-state skip → create post (pin + category) → lands on `/post/<id>` → upvote → comment → reply → back to Home → apply state filter chip → remove chip. Report `NOT RUN` honestly if the stack is not up.
+- **Screenshots:** `docs/ui/<phase>/<screen>-<width>.png` for each screen at 375/768/1280.
+
+---
+
+## 12. Phases and prompts
+
+Each phase ends with its own report file and a commit. **Do not start a phase until the user says the previous one is verified.** Items are numbered `P<phase>-NN`; if you add sub-tasks, number them `P<phase>-NNa`.
+
+### Phase 0A — Backend (Section 3: P0-01 … P0-15)
+Prompt:
+```
+Read ExposeIT_UI_Plan.md completely (Sections 0, 1, 2, 3). Do ONLY Phase 0A (P0-01 … P0-15), backend only.
+You download the geo dataset yourself as described in 3.1 (no file is provided). If the network blocks the download, STOP and tell me.
+Follow Section 0 exactly: your own IDs are forbidden, paste raw output, NOT RUN where applicable, never print .env.
+Existing migrations are never edited; check the folder for the next free V-number.
+Report: UI_REPORT_P0A.md. Commit: "ui: phase 0A".
+```
+
+### Phase 1 — Foundation
+- `P1-01` Install the whitelisted dependencies (Section 4). Add `npm test` scripts if missing.
+- `P1-02` `globals.css` tokens (5.1), `next/font` Inter + Space Grotesk in `layout.tsx`, metadata (title "ExposeIT", correct description), remove the old fonts/`@import`s.
+- `P1-03` `lib/cn.ts`, `lib/categories.ts` (table 5.3), `lib/geo/states.ts` (36-row table, helpers), `lib/avatar.ts`, `lib/time.ts` (+ tests).
+- `P1-04` UI primitives in `components/ui/` (Button, IconButton, Input, Textarea, Badge, Chip, Avatar, Card, Skeleton, Spinner, Sheet, Dialog, ConfirmDialog, Tooltip, Segmented, EmptyState, ErrorState, Logo) with all states (hover, focus, disabled, loading, error) and tests for Button/Input/Dialog behaviour.
+- `P1-05` `app/providers.tsx` (React Query, Sonner `Toaster` themed to tokens), `lib/queryKeys.ts`, `lib/api/*.ts` modules, `lib/hooks/useCurrentUser.ts`, `lib/prefs.ts`.
+- `P1-06` Route protection: read the Next 16 docs; if `middleware.ts` is deprecated in favour of `proxy.ts`, migrate. Rules: unauthenticated → `/login?next=<validated path>`; authenticated on `/`, `/login`, `/register` → `/dashboard`; matcher excludes `_next`, `geo/`, static files. Cookie presence check only (the API is the authority). Unit-test the `next` validator.
+- `P1-07` Dev-only route `app/(dev)/ui-kit/page.tsx` (returns `notFound()` in production) showing every primitive in every state for visual review.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md completely (Sections 0, 4, 5, 6, 7). Do ONLY Phase 1 (P1-01 … P1-07).
+Do not touch landing/auth/dashboard pages yet. Report: UI_REPORT_P1.md with screenshots of /ui-kit at 375/768/1280.
+Commit: "ui: phase 1".
+```
+
+### Phase 2 — Landing, Login, Register
+- `P2-01` Landing page (8.1) with exact copy and the lazy-loaded decorative map (needs `public/geo/india-states.simplified.geojson` from P0-01; if absent, build the fallback glow only and report it).
+- `P2-02` Login and Register pages (8.2), `AuthSplitLayout`, `PasswordInput`, `FormError`, zod schemas, all error cases, `Retry-After` countdown, `next` handling.
+- `P2-03` Tests: error mapping (401, 409, 429 countdown, field errors, network), schema tests, `next` redirect behaviour.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 8.1, 8.2, 10). Do ONLY Phase 2 (P2-01 … P2-03).
+Use the exact landing copy; invent no claims or numbers. Report: UI_REPORT_P2.md with screenshots (375/768/1280)
+of landing, login (clean + each error state), register (clean + each error state). Commit: "ui: phase 2".
+```
+
+### Phase 3 — India map and state picker
+- `P3-01` `IndiaMap` (Section 9) incl. tooltip, touch panel, keyboard, small-region chips, legend, `static` mode; `StateList` (searchable); `StatePanel`.
+- `P3-02` `useStatesSummary` (`GET /api/states`), `/pick-state` page (8.3) with Skip + "Don't show this after login" checkbox and prefs handling.
+- `P3-03` Tests: select by click and keyboard, touch two-step flow, prefs behaviour, shading buckets.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 8.3, 9, 10). Do ONLY Phase 3 (P3-01 … P3-03).
+Verify visually that J&K and Ladakh are drawn and that all 36 regions are present and selectable
+(list the codes you tested). Report: UI_REPORT_P3.md with screenshots incl. hover tooltip, selected state,
+touch panel (375 px) and keyboard focus. Commit: "ui: phase 3".
+```
+
+### Phase 4 — App shell and Home
+- `P4-01` AppShell (SideNav, BottomNav, TopBar, RightRail) and `(app)/layout.tsx` (8.4, Section 6 navigation).
+- `P4-02` `lib/filters.ts` + `useFeedFilters`, `useDebouncedValue`, tests (Section 11).
+- `P4-03` `PostCard`, `PostCardSkeleton`, `UpvoteButton` + `useUpvote` (optimistic, Section 7), share action.
+- `P4-04` Home (8.5): SearchInput, SortToggle, FilterChips (individually removable + Clear all), FilterSheet (state list + map dialog, categories, location, sort), infinite feed, all states (loading/empty/error/end).
+- `P4-05` Delete the old `app/dashboard/page.tsx` implementation (replace with the new one under `(app)`), remove dead code.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 6, 7, 8.4, 8.5, 8.6, 10). Do ONLY Phase 4 (P4-01 … P4-05).
+Only call GET /api/posts for feeds. Report: UI_REPORT_P4.md with screenshots of Home at 375/768/1280:
+default, with each chip type, filter sheet open, empty state, error state, loading skeleton.
+Show raw network log lines (method + URL) proving that typing in the search box sends one request after the
+debounce, and that removing a chip sends one request. Commit: "ui: phase 4".
+```
+
+### Phase 5 — Post page and comments
+- `P5-01` `/post/[id]` (8.7) incl. `LocationMiniMap`, action bar, delete flow.
+- `P5-02` Comments (8.8): composer, roots with load more, replies on demand, nesting cap, delete, 429 handling, count updates.
+- `P5-03` Delete the old `CommentsSection.tsx`.
+- `P5-04` Tests: comment add/delete cache updates, nesting rendering, delete confirmation.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 7, 8.7, 8.8, 10). Do ONLY Phase 5 (P5-01 … P5-04).
+Report: UI_REPORT_P5.md with screenshots of post page (375/768/1280), comment thread with nested replies
+(depth 0,1,2+), composer errors, delete dialog, 404 state. Commit: "ui: phase 5".
+```
+
+### Phase 6 — Create, Explore, Profile
+- `P6-01` `LocationPicker` (Section 9) with local pin icon, bounds, geolocation hook, radius circle.
+- `P6-02` `/create` (8.9) with `PostForm`, `CategoryPicker`, `LocationField`, client-side state hint, all errors.
+- `P6-03` `/explore` (8.10) both modes with URL-synced view, markers, "Open in Home".
+- `P6-04` `/u/[userName]` (8.11) with Log out.
+- `P6-05` Delete `MapPicker.tsx` and any remaining unused code.
+- `P6-06` Tests: `findStateByPoint`, form validation, create flow with MSW, location outside India blocking submit.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 7, 8.9, 8.10, 8.11, 9, 10). Do ONLY Phase 6 (P6-01 … P6-06).
+Report: UI_REPORT_P6.md with screenshots of create (empty, valid, outside-India error, server error),
+explore near/state modes, profile. Commit: "ui: phase 6".
+```
+
+### Phase 7 — Polish and QA
+- `P7-01` Accessibility pass (keyboard-only walkthrough of every flow, focus order, labels, contrast), fix findings.
+- `P7-02` Responsive audit at 320, 375, 768, 1024, 1280, 1536: no horizontal scroll, no overlap with the bottom bar.
+- `P7-03` Playwright smoke test (Section 11) and `npm run test:e2e` script.
+- `P7-04` Lighthouse (mobile, production build) for `/` and `/dashboard`; fix anything below targets.
+- `P7-05` Security headers in `next.config.ts`; `frontend/README.md` (run, env vars, structure, how to swap tiles).
+- `P7-06` Remove every leftover `console.log`, unused export, TODO without issue, and unused dependency.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 10, 11, 12). Do ONLY Phase 7 (P7-01 … P7-06).
+Report: UI_REPORT_P7.md with the a11y findings table (found / fixed), Lighthouse numbers, Playwright output.
+Commit: "ui: phase 7".
+```
+
+---
+
+## 13. Final checklist (after Phase 7, the user sends the whole project without `.env`)
+- Every phase report exists and every ID has `file:line` proof.
+- `npm run lint`, `npm run build`, `npm test`, `npm run test:e2e`, `mvnw test`, `mvnw test -Pintegration` all pass (raw output).
+- No `localStorage` identity, no `any`, no `dangerouslySetInnerHTML`, no unpkg/CDN images, no mock data, no secrets.
+- `API_CONTRACT.md` and `types.ts` match the code (including `state`, `stateName`, `GET /api/posts`, `GET /api/states`).
