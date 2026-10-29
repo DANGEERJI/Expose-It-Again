@@ -291,8 +291,9 @@ export default function DashboardPage() {
 
       // Uses the axios instance — the response interceptor will automatically
       // call /auth/refresh on 401 and retry the request, invisible to the user.
-      const { data } = await api.get<PostResponse[]>(url);
-      setFeed(data);
+      const { data } = await api.get<PostResponse[] | { content?: PostResponse[] }>(url);
+      const posts = Array.isArray(data) ? data : (data as { content?: PostResponse[] })?.content ?? [];
+      setFeed(posts);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Unknown error";
       setFeedError(msg);
@@ -514,7 +515,7 @@ export default function DashboardPage() {
               {feedMode === "trending" ? "Top Issues" : feedMode === "nearby" ? "Local Reports" : feedMode === "search" ? "Search Results" : "Filtered Issues"}
             </h2>
             <div className="flex items-center gap-3">
-              {!feedLoading && <span className="text-xs text-gray-400">{feed.length} result{feed.length !== 1 ? "s" : ""}</span>}
+              {!feedLoading && <span className="text-xs text-gray-400">{Array.isArray(feed) ? feed.length : 0} result{(Array.isArray(feed) ? feed.length : 0) !== 1 ? "s" : ""}</span>}
               <button onClick={() => void fetchFeed()} disabled={feedLoading} className="text-xs font-medium text-indigo-600 hover:text-indigo-800 bg-white border border-gray-200 px-3 py-1.5 rounded-lg hover:border-indigo-300 transition disabled:opacity-50">
                 {feedLoading ? "Syncing…" : "↺ Sync Data"}
               </button>
@@ -537,7 +538,7 @@ export default function DashboardPage() {
               <p className="text-red-500 text-xs font-mono">{feedError}</p>
               <button onClick={() => void fetchFeed()} className="mt-3 text-xs text-red-600 underline">Retry</button>
             </div>
-          ) : feed.length === 0 ? (
+          ) : !Array.isArray(feed) || feed.length === 0 ? (
             <div className="bg-white border border-dashed border-gray-300 rounded-2xl p-12 text-center">
               <div className="text-4xl mb-3">🗂</div>
               <p className="text-gray-500 font-medium">No records found</p>
