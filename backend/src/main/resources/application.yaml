@@ -57,11 +57,16 @@ application:
     jwt: ${JWT_SECRET}
     jwt-expiration: 900000  #15 mins
     refresh-expiration: 1296000000 #15 days
+    cookie-secure: ${APPLICATION_SECURITY_COOKIE_SECURE:false}
+
+app:
+  trust-forwarded-headers: ${APP_TRUST_FORWARDED_HEADERS:false}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
 exposeit:
   search:
     reindex-on-startup: true
-
 
 management:
   endpoints:

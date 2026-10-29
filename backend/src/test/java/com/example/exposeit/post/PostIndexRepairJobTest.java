@@ -1,5 +1,6 @@
 package com.example.exposeit.post;
 
+import com.example.exposeit.Post.Entity.PostDocument;
 import com.example.exposeit.Post.Job.PostIndexRepairJob;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
@@ -10,7 +11,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
-import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
+import org.springframework.data.elasticsearch.core.SearchHit;
+import org.springframework.data.elasticsearch.core.SearchHits;
+import org.springframework.data.elasticsearch.core.query.Query;
 
 import java.time.Instant;
 import java.util.List;
@@ -43,8 +46,13 @@ class PostIndexRepairJobTest {
         UUID post1 = UUID.randomUUID();
         UUID post2 = UUID.randomUUID();
         when(postRepository.findPostIdsCreatedSince(any(Instant.class))).thenReturn(List.of(post1, post2));
-        when(elasticsearchOperations.exists(eq(post1.toString()), any(IndexCoordinates.class))).thenReturn(true);
-        when(elasticsearchOperations.exists(eq(post2.toString()), any(IndexCoordinates.class))).thenReturn(false);
+
+        SearchHits<PostDocument> searchHits = mock(SearchHits.class);
+        SearchHit<PostDocument> searchHit = mock(SearchHit.class);
+        PostDocument doc1 = PostDocument.builder().id(post1).build();
+        when(searchHit.getContent()).thenReturn(doc1);
+        doReturn(List.of(searchHit)).when(searchHits).getSearchHits();
+        when(elasticsearchOperations.search(any(Query.class), eq(PostDocument.class))).thenReturn(searchHits);
 
         repairJob.repairRecentPosts();
 

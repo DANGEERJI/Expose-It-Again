@@ -36,11 +36,6 @@ public class PostDocument {
     @org.springframework.data.elasticsearch.annotations.GeoPointField
     private org.springframework.data.elasticsearch.core.geo.GeoPoint location;
 
-    private String geohash;
-
-    @Field(type = FieldType.Keyword)
-    private String geohashPrefix;
-
     @Field(type = FieldType.Keyword)
     private Set<String> categories;
 

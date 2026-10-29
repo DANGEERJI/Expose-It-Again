@@ -1,14 +1,11 @@
 package com.example.exposeit;
 
+import com.example.exposeit.integration.IntegrationTestBase;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest
 @Tag("integration")
-@ActiveProfiles("local")
-class ExposeItApplicationTests {
+class ExposeItApplicationTests extends IntegrationTestBase {
 
     @Test
     void contextLoads() {

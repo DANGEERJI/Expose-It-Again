@@ -193,6 +193,30 @@ class CommentControllerTest {
     }
 
     @Test
+    void getRoots_NegativePage_Returns400BadRequest() throws Exception {
+        UUID postId = UUID.randomUUID();
+        mockMvc.perform(get("/api/posts/{postId}/comments?page=-1&size=10", postId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void getRoots_ZeroSize_Returns400BadRequest() throws Exception {
+        UUID postId = UUID.randomUUID();
+        mockMvc.perform(get("/api/posts/{postId}/comments?page=0&size=0", postId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void getRoots_OversizedSize_Returns400BadRequest() throws Exception {
+        UUID postId = UUID.randomUUID();
+        mockMvc.perform(get("/api/posts/{postId}/comments?page=0&size=100000", postId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
     void delete_Owner_Returns204NoContent() throws Exception {
         UUID postId = UUID.randomUUID();
         UUID commentId = UUID.randomUUID();

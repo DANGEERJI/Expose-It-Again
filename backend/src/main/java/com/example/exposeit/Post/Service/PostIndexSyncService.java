@@ -5,34 +5,33 @@ import com.example.exposeit.Post.Entity.PostDocument;
 import com.example.exposeit.Post.Event.PostCreatedEvent;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
-import com.example.exposeit.Post.Utils.SpatialIndexingUtils;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.IndexOperations;
+import org.springframework.data.elasticsearch.core.geo.GeoPoint;
+import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
-import java.util.Collections;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class PostIndexSyncService {
+    public static final int INDEX_VERSION = 2;
+
     private final PostRepository postRepository;
     private final PostElasticSearchRepository esRepository;
+    private final ElasticsearchOperations elasticsearchOperations;
     private final TransactionTemplate transactionTemplate;
 
     @Value("${exposeit.search.reindex-on-startup:true}")
@@ -40,9 +39,11 @@ public class PostIndexSyncService {
 
     public PostIndexSyncService(PostRepository postRepository,
                                 PostElasticSearchRepository esRepository,
+                                ElasticsearchOperations elasticsearchOperations,
                                 PlatformTransactionManager transactionManager) {
         this.postRepository = postRepository;
         this.esRepository = esRepository;
+        this.elasticsearchOperations = elasticsearchOperations;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.transactionTemplate.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.transactionTemplate.setReadOnly(true);
@@ -104,42 +105,102 @@ public class PostIndexSyncService {
         return total;
     }
 
-
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
         if (!reindexOnStartup) {
+            log.info("Startup reindexing disabled by configuration.");
             return;
         }
         try {
-            long esCount = esRepository.count();
-            long dbCount = postRepository.count();
-            if (esCount == 0 && dbCount > 0) {
-                log.info("Elasticsearch index is empty but Postgres has {} posts. Running reindexAll()...", dbCount);
+            IndexOperations indexOps = elasticsearchOperations.indexOps(PostDocument.class);
+            boolean exists = indexOps.exists();
+            boolean hasGeoPoint = exists && checkGeoPointMapping(indexOps);
+            boolean versionMatches = exists && checkIndexVersion();
+
+            if (!exists || !hasGeoPoint || !versionMatches) {
+                log.info("Elasticsearch 'posts' index recreation required (exists={}, hasGeoPoint={}, versionMatches={}, targetVersion={}). Recreating...",
+                        exists, hasGeoPoint, versionMatches, INDEX_VERSION);
+                if (exists) {
+                    indexOps.delete();
+                }
+                indexOps.create();
+                indexOps.putMapping(indexOps.createMapping(PostDocument.class));
+                recordIndexVersion();
+                log.info("Recreated Elasticsearch 'posts' index with current mapping (Index version: {}).", INDEX_VERSION);
                 int indexed = reindexAll();
-                log.info("Startup reindexing complete: {} posts indexed.", indexed);
+                log.info("Startup reindexing complete after recreate: {} posts indexed.", indexed);
+            } else {
+                log.info("Elasticsearch 'posts' index verified with geo_point mapping (Index version: {}).", INDEX_VERSION);
+                long esCount = esRepository.count();
+                long dbCount = postRepository.count();
+                if (esCount == 0 && dbCount > 0) {
+                    log.info("Elasticsearch index is empty but Postgres has {} posts. Running reindexAll()...", dbCount);
+                    int indexed = reindexAll();
+                    log.info("Startup reindexing complete: {} posts indexed.", indexed);
+                }
             }
         } catch (Exception e) {
-            log.error("Failed to check or perform startup reindexing: {}", e.getMessage(), e);
+            log.error("Failed to verify/recreate Elasticsearch index on startup (guarded, application continuing): {}", e.getMessage(), e);
+        }
+    }
+
+    private boolean checkGeoPointMapping(IndexOperations indexOps) {
+        try {
+            Map<String, Object> mapping = indexOps.getMapping();
+            if (mapping == null) return false;
+            Object propertiesObj = mapping.get("properties");
+            if (propertiesObj instanceof Map<?, ?> props) {
+                Object locationObj = props.get("location");
+                if (locationObj instanceof Map<?, ?> locMap) {
+                    return "geo_point".equals(locMap.get("type"));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not read mapping for 'posts' index: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    private boolean checkIndexVersion() {
+        try {
+            IndexCoordinates metaCoord = IndexCoordinates.of("exposeit_meta");
+            if (!elasticsearchOperations.indexOps(metaCoord).exists()) {
+                return false;
+            }
+            Map<?, ?> doc = elasticsearchOperations.get("index_version", Map.class, metaCoord);
+            if (doc != null && Integer.valueOf(INDEX_VERSION).equals(doc.get("version"))) {
+                return true;
+            }
+        } catch (Exception e) {
+            log.warn("Could not read index version from ES: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    private void recordIndexVersion() {
+        try {
+            IndexCoordinates metaCoord = IndexCoordinates.of("exposeit_meta");
+            if (!elasticsearchOperations.indexOps(metaCoord).exists()) {
+                elasticsearchOperations.indexOps(metaCoord).create();
+            }
+            elasticsearchOperations.save(Map.of("id", "index_version", "version", INDEX_VERSION), metaCoord);
+        } catch (Exception e) {
+            log.warn("Could not save index version to ES: {}", e.getMessage());
         }
     }
 
     public PostDocument toPostDocument(Post post) {
-        String exactGeoHash = (post.getLatitude() != null && post.getLongitude() != null)
-                ? SpatialIndexingUtils.getExactGeoHash(post.getLatitude(), post.getLongitude())
-                : null;
-        String prefixGeoHash = (post.getLatitude() != null && post.getLongitude() != null)
-                ? SpatialIndexingUtils.getBoundingBoxPrefix(post.getLatitude(), post.getLongitude())
-                : null;
         Set<String> stringCategories = post.getCategories() != null
                 ? post.getCategories().stream().map(Enum::name).collect(Collectors.toSet())
                 : Collections.emptySet();
 
-        List<String> mediaList = Collections.emptyList();
-        try {
-            if (post.getMediaFiles() != null) {
-                mediaList = new java.util.ArrayList<>(post.getMediaFiles());
-            }
-        } catch (Exception ignored) {}
+        List<String> mediaList = post.getMediaFiles() != null
+                ? new ArrayList<>(post.getMediaFiles())
+                : Collections.emptyList();
+
+        GeoPoint geoPoint = (post.getLatitude() != null && post.getLongitude() != null)
+                ? new GeoPoint(post.getLatitude(), post.getLongitude())
+                : null;
 
         return PostDocument.builder()
                 .id(post.getId())
@@ -148,11 +209,7 @@ public class PostIndexSyncService {
                 .description(post.getDescription())
                 .latitude(post.getLatitude())
                 .longitude(post.getLongitude())
-                .location((post.getLatitude() != null && post.getLongitude() != null)
-                        ? new org.springframework.data.elasticsearch.core.geo.GeoPoint(post.getLatitude(), post.getLongitude())
-                        : null)
-                .geohash(exactGeoHash)
-                .geohashPrefix(prefixGeoHash)
+                .location(geoPoint)
                 .categories(stringCategories)
                 .mediaFiles(mediaList)
                 .likes(post.getLikes() != null ? post.getLikes() : 0)

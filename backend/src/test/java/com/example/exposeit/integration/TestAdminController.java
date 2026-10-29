@@ -1,4 +1,4 @@
-package com.example.exposeit.User.Controller;
+package com.example.exposeit.integration;
 
 import com.example.exposeit.Authentication.DTO.MessageResponse;
 import org.springframework.http.ResponseEntity;
@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/admin")
-public class AdminTestController {
+public class TestAdminController {
 
     @GetMapping("/test")
     @PreAuthorize("hasRole('ADMIN')")
@@ -17,3 +17,4 @@ public class AdminTestController {
         return ResponseEntity.ok(new MessageResponse("Admin access granted"));
     }
 }
+

@@ -42,7 +42,7 @@ public class RefreshTokenService {
         return refreshTokenRepository.save(refreshToken);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public RefreshToken verifyExpiration(RefreshToken refreshToken) {
         if (refreshToken.getExpiration().isBefore(Instant.now())) {
             refreshTokenRepository.delete(refreshToken);
@@ -69,4 +69,4 @@ public class RefreshTokenService {
             log.info("Cleaned up {} expired refresh tokens", deleted);
         }
     }
-}
+}

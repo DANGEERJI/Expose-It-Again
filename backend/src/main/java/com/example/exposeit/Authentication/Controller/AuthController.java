@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,12 +26,29 @@ public class AuthController {
     private final AuthenticationService authenticationService;
     private final RateLimiter rateLimiter;
 
+    @Value("${app.trust-forwarded-headers:false}")
+    private boolean trustForwardedHeaders;
+
     private String getClientIp(HttpServletRequest request) {
-        String xf = request.getHeader("X-Forwarded-For");
-        if (xf != null && !xf.isBlank()) {
-            return xf.split(",")[0].trim();
+        if (trustForwardedHeaders) {
+            String xf = request.getHeader("X-Forwarded-For");
+            if (xf != null && !xf.isBlank()) {
+                String[] hops = xf.split(",");
+                String lastHop = hops[hops.length - 1].trim();
+                if (!lastHop.isEmpty()) {
+                    return sanitizeIp(lastHop);
+                }
+            }
         }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
+        return request.getRemoteAddr() != null ? sanitizeIp(request.getRemoteAddr()) : "unknown";
+    }
+
+    private String sanitizeIp(String ip) {
+        if (ip == null || ip.isBlank()) {
+            return "unknown";
+        }
+        String trimmed = ip.trim();
+        return trimmed.length() > 45 ? trimmed.substring(0, 45) : trimmed;
     }
 
     @PostMapping("/register")
@@ -57,13 +75,26 @@ public class AuthController {
             HttpServletResponse response
     ) {
         String ip = getClientIp(servletRequest);
+
+        // Per-IP limit (100 attempts / 15 min)
+        RateLimiter.RateLimitResult ipLimit = rateLimiter.checkLimit("ratelimit:login:ip:" + ip, 100, Duration.ofMinutes(15));
+        if (!ipLimit.allowed()) {
+            throw new RateLimitExceededException("Too many login attempts from this IP. Please try again later.", ipLimit.retryAfterSeconds());
+        }
+
+        // Per-(IP+user) limit (10 attempts / 15 min)
         String username = request.getUserName() != null ? request.getUserName().trim().toLowerCase() : "unknown";
-        RateLimiter.RateLimitResult limit = rateLimiter.checkLimit("ratelimit:login:" + ip + ":" + username, 10, Duration.ofMinutes(15));
+        String userKey = "ratelimit:login:" + ip + ":" + username;
+        RateLimiter.RateLimitResult limit = rateLimiter.checkLimit(userKey, 10, Duration.ofMinutes(15));
         if (!limit.allowed()) {
             throw new RateLimitExceededException("Too many login attempts. Please try again later.", limit.retryAfterSeconds());
         }
 
         User user = authenticationService.login(request, response);
+
+        // Reset the per-user counter on a successful login
+        rateLimiter.resetLimit(userKey);
+
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(new LoginResponse(user.getUsername(), user.getRole().name()));
@@ -100,4 +131,3 @@ public class AuthController {
                 .body(new MessageResponse("Success!"));
     }
 }
-

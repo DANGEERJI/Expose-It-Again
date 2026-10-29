@@ -1,6 +1,8 @@
 package com.example.exposeit.Post.Repository;
 
 import com.example.exposeit.Post.Entity.Post;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -8,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface PostRepository extends JpaRepository<Post, UUID> {
@@ -79,12 +82,17 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
     List<UUID> findPostIdsCreatedSince(@Param("since") Instant since);
 
     @Query("SELECT p FROM Post p JOIN FETCH p.author WHERE (:lastId IS NULL OR p.id > :lastId) ORDER BY p.id ASC")
-    List<Post> findNextChunkKeyset(@Param("lastId") UUID lastId, org.springframework.data.domain.Pageable pageable);
+    List<Post> findNextChunkKeyset(@Param("lastId") UUID lastId, Pageable pageable);
 
     @Query("SELECT p FROM Post p JOIN FETCH p.author WHERE p.id = :id")
-    java.util.Optional<Post> findByIdWithAuthor(@Param("id") UUID id);
+    Optional<Post> findByIdWithAuthor(@Param("id") UUID id);
 
     @Query("SELECT p FROM Post p JOIN FETCH p.author WHERE p.id IN :ids")
     List<Post> findAllByIdWithAuthor(@Param("ids") List<UUID> ids);
-}
 
+    long countByAuthorId(UUID authorId);
+
+    @Query(value = "SELECT p FROM Post p JOIN FETCH p.author WHERE p.author.id = :authorId ORDER BY p.createdAt DESC",
+           countQuery = "SELECT COUNT(p) FROM Post p WHERE p.author.id = :authorId")
+    Page<Post> findByAuthorIdWithAuthor(@Param("authorId") UUID authorId, Pageable pageable);
+}

@@ -1,5 +1,6 @@
 package com.example.exposeit.post;
 
+import com.example.exposeit.Global.DTO.PagedResponse;
 import com.example.exposeit.Like.Repository.LikeRepository;
 import com.example.exposeit.Post.DTO.PostCreateRequest;
 import com.example.exposeit.Post.DTO.PostResponse;
@@ -9,6 +10,7 @@ import com.example.exposeit.Post.Entity.PostDocument;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.Post.Service.PostService;
+import com.example.exposeit.User.Entity.Role;
 import com.example.exposeit.User.Entity.User;
 import com.example.exposeit.User.Repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,13 +26,10 @@ import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.data.elasticsearch.core.query.Query;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Instant;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,6 +47,9 @@ class PostServiceTest {
 
     @Mock
     private ElasticsearchOperations elasticsearchOperations;
+
+    @Mock
+    private StringRedisTemplate redisTemplate;
 
     @Mock
     private UserRepository userRepository;
@@ -69,12 +71,13 @@ class PostServiceTest {
                 .id(UUID.randomUUID())
                 .userName("postauthor")
                 .email("author@example.com")
+                .role(Role.USER)
                 .build();
     }
 
     @Test
     void createPost_SavesToPostgresAndPublishesEvent() {
-        when(userRepository.findByUserName("postauthor")).thenReturn(Optional.of(user));
+        when(userRepository.findByUserNameIgnoreCase("postauthor")).thenReturn(Optional.of(user));
 
         Post savedPost = Post.builder()
                 .id(UUID.randomUUID())
@@ -85,9 +88,9 @@ class PostServiceTest {
                 .categories(Set.of(PostCategory.INFRASTRUCTURE))
                 .mediaFiles(List.of("https://example.com/img.jpg"))
                 .author(user)
-                .createdAt(Instant.now())
                 .likes(0)
                 .commentCount(5)
+                .createdAt(Instant.now())
                 .build();
 
         when(postRepository.saveAndFlush(any(Post.class))).thenReturn(savedPost);
@@ -140,13 +143,13 @@ class PostServiceTest {
         when(likeRepository.findLikedPostIdsByUserIdAndPostIds(eq(user.getId()), eq(List.of(postId))))
                 .thenReturn(List.of(postId));
 
-        List<PostResponse> results = postService.getGlobalTrending(0, 10, "postauthor");
+        PagedResponse<PostResponse> results = postService.getGlobalTrending(0, 10, "postauthor");
 
-        assertEquals(1, results.size());
-        assertEquals("Trending Issue Postgres", results.get(0).getTitle());
-        assertEquals(10, results.get(0).getLikes());
-        assertEquals(3, results.get(0).getCommentCount());
-        assertTrue(results.get(0).isLikedByMe());
+        assertEquals(1, results.content().size());
+        assertEquals("Trending Issue Postgres", results.content().get(0).getTitle());
+        assertEquals(10, results.content().get(0).getLikes());
+        assertEquals(3, results.content().get(0).getCommentCount());
+        assertTrue(results.content().get(0).isLikedByMe());
     }
 
     @Test
@@ -158,6 +161,7 @@ class PostServiceTest {
 
         when(searchHit.getContent()).thenReturn(doc);
         doReturn(List.of(searchHit)).when(searchHits).getSearchHits();
+        when(searchHits.getTotalHits()).thenReturn(1L);
         when(elasticsearchOperations.search(any(Query.class), eq(PostDocument.class))).thenReturn(searchHits);
 
         Post postEntity = Post.builder()
@@ -172,19 +176,74 @@ class PostServiceTest {
 
         when(postRepository.findAllByIdWithAuthor(List.of(postId))).thenReturn(List.of(postEntity));
 
-        List<PostResponse> results = postService.getPostByKeyword("a\"b\\c", 0, 10, null);
+        PagedResponse<PostResponse> results = postService.getPostByKeyword("a\"b\\c", 0, 10, null);
 
-        assertEquals(1, results.size());
-        assertEquals("Special \"search\" test", results.get(0).getTitle());
-        assertFalse(results.get(0).isLikedByMe());
+        assertEquals(1, results.content().size());
+        assertEquals("Special \"search\" test", results.content().get(0).getTitle());
+        assertFalse(results.content().get(0).isLikedByMe());
     }
 
     @Test
     void getPostsByCategories_EmptyOrNullCategories_ReturnsEmptyList() {
-        List<PostResponse> resultNull = postService.getPostByCategory(null, 0, 10, null);
-        assertTrue(resultNull.isEmpty());
+        PagedResponse<PostResponse> resultNull = postService.getPostByCategory(null, 0, 10, null);
+        assertTrue(resultNull.content().isEmpty());
 
-        List<PostResponse> resultEmpty = postService.getPostByCategory(Collections.emptySet(), 0, 10, null);
-        assertTrue(resultEmpty.isEmpty());
+        PagedResponse<PostResponse> resultEmpty = postService.getPostByCategory(Collections.emptySet(), 0, 10, null);
+        assertTrue(resultEmpty.content().isEmpty());
+    }
+
+    @Test
+    void getPostById_Found_ReturnsPostResponse() {
+        UUID postId = UUID.randomUUID();
+        Post post = Post.builder()
+                .id(postId)
+                .title("Single Post")
+                .description("Single Post Desc")
+                .author(user)
+                .likes(2)
+                .commentCount(1)
+                .createdAt(Instant.now())
+                .build();
+
+        when(postRepository.findByIdWithAuthor(postId)).thenReturn(Optional.of(post));
+        when(userRepository.findByUserNameIgnoreCase("postauthor")).thenReturn(Optional.of(user));
+        when(likeRepository.findByPostIdAndUserId(postId, user.getId())).thenReturn(Optional.empty());
+
+        PostResponse response = postService.getPostById(postId, "postauthor");
+        assertNotNull(response);
+        assertEquals("Single Post", response.getTitle());
+        assertFalse(response.isLikedByMe());
+    }
+
+    @Test
+    void deletePost_Author_DeletesSuccessfully() {
+        UUID postId = UUID.randomUUID();
+        Post post = Post.builder()
+                .id(postId)
+                .title("To Delete")
+                .author(user)
+                .build();
+
+        when(postRepository.findByIdWithAuthor(postId)).thenReturn(Optional.of(post));
+
+        assertDoesNotThrow(() -> postService.deletePost(postId, "postauthor"));
+        verify(postRepository).delete(post);
+        verify(esRepository).deleteById(postId);
+        verify(redisTemplate).delete("post:" + postId + ":likeCount");
+    }
+
+    @Test
+    void deletePost_NonAuthor_ThrowsAccessDenied() {
+        UUID postId = UUID.randomUUID();
+        Post post = Post.builder()
+                .id(postId)
+                .title("To Delete")
+                .author(user)
+                .build();
+
+        when(postRepository.findByIdWithAuthor(postId)).thenReturn(Optional.of(post));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> postService.deletePost(postId, "otheruser"));
     }
 }

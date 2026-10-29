@@ -60,7 +60,7 @@ class LikeServiceTest {
     @Test
     void likePost_Success() {
         when(postRepository.existsById(postId)).thenReturn(true);
-        when(userRepository.findByUserName("liker")).thenReturn(Optional.of(user));
+        when(userRepository.findByUserNameIgnoreCase("liker")).thenReturn(Optional.of(user));
 
         Like savedLike = Like.builder()
                 .id(UUID.randomUUID())
@@ -85,7 +85,7 @@ class LikeServiceTest {
     @Test
     void likePost_AlreadyLiked_Idempotent() {
         when(postRepository.existsById(postId)).thenReturn(true);
-        when(userRepository.findByUserName("liker")).thenReturn(Optional.of(user));
+        when(userRepository.findByUserNameIgnoreCase("liker")).thenReturn(Optional.of(user));
 
         Like existingLike = Like.builder()
                 .id(UUID.randomUUID())
@@ -110,7 +110,7 @@ class LikeServiceTest {
     @Test
     void unlikePost_Success() {
         when(postRepository.existsById(postId)).thenReturn(true);
-        when(userRepository.findByUserName("liker")).thenReturn(Optional.of(user));
+        when(userRepository.findByUserNameIgnoreCase("liker")).thenReturn(Optional.of(user));
         when(likeRepository.deleteByPostIdAndUserId(postId, user.getId())).thenReturn(1);
 
         likeService.unlikePost(postId, "liker");
@@ -122,7 +122,7 @@ class LikeServiceTest {
     @Test
     void getStatus_ReturnsLikedAndCount() {
         when(postRepository.existsById(postId)).thenReturn(true);
-        when(userRepository.findByUserName("liker")).thenReturn(Optional.of(user));
+        when(userRepository.findByUserNameIgnoreCase("liker")).thenReturn(Optional.of(user));
         when(likeRepository.existsByPostIdAndUserId(postId, user.getId())).thenReturn(true);
         when(likeRepository.countByPostId(postId)).thenReturn(15L);
 

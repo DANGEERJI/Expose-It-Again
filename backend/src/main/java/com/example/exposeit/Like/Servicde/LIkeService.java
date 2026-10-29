@@ -33,7 +33,7 @@ public class LIkeService {
         if(!postRepository.existsById(postId))
             throw new PostNotFoundException(postId);
 
-        User user = userRepository.findByUserName(userName)
+        User user = userRepository.findByUserNameIgnoreCase(userName)
                 .orElseThrow(() -> new UsernameNotFoundException(userName));
 
         Instant now = Instant.now();
@@ -61,7 +61,7 @@ public class LIkeService {
         if(!postRepository.existsById(postId))
             throw new PostNotFoundException(postId);
 
-        User user = userRepository.findByUserName(userName)
+        User user = userRepository.findByUserNameIgnoreCase(userName)
                 .orElseThrow(() -> new UsernameNotFoundException(userName));
 
         int deleted = likeRepository.deleteByPostIdAndUserId(postId, user.getId());
@@ -78,7 +78,7 @@ public class LIkeService {
         if(!postRepository.existsById(postId))
             throw new PostNotFoundException(postId);
 
-        User user = userRepository.findByUserName(userName)
+        User user = userRepository.findByUserNameIgnoreCase(userName)
                 .orElseThrow(() -> new UsernameNotFoundException(userName));
 
         boolean liked = likeRepository.existsByPostIdAndUserId(postId, user.getId());

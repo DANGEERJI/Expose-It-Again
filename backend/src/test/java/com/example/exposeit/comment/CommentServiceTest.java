@@ -79,7 +79,7 @@ class CommentServiceTest {
 
     @Test
     void createComment_RootComment_Success() {
-        when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
+        when(userRepository.findByUserNameIgnoreCase("testuser")).thenReturn(Optional.of(author));
         when(rateLimiter.allow(author.getId())).thenReturn(true);
         when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> {
@@ -103,7 +103,7 @@ class CommentServiceTest {
 
     @Test
     void createComment_RateLimitExceeded_ThrowsException() {
-        when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
+        when(userRepository.findByUserNameIgnoreCase("testuser")).thenReturn(Optional.of(author));
         when(rateLimiter.allow(author.getId())).thenReturn(false);
 
         CommentCreateRequest request = new CommentCreateRequest("Spam", null);
@@ -123,7 +123,7 @@ class CommentServiceTest {
                 .depth(0)
                 .build();
 
-        when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
+        when(userRepository.findByUserNameIgnoreCase("testuser")).thenReturn(Optional.of(author));
         when(rateLimiter.allow(author.getId())).thenReturn(true);
         when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
         when(commentRepository.findById(parentFromOtherPost.getId())).thenReturn(Optional.of(parentFromOtherPost));
@@ -143,7 +143,7 @@ class CommentServiceTest {
         Comment c4 = Comment.builder().id(UUID.randomUUID()).post(post).parentComment(c3).depth(4).build();
         Comment c5 = Comment.builder().id(UUID.randomUUID()).post(post).parentComment(c4).depth(5).build();
 
-        when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
+        when(userRepository.findByUserNameIgnoreCase("testuser")).thenReturn(Optional.of(author));
         when(rateLimiter.allow(author.getId())).thenReturn(true);
         when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
         when(commentRepository.findById(c5.getId())).thenReturn(Optional.of(c5));
@@ -175,7 +175,7 @@ class CommentServiceTest {
                 .build();
 
         when(commentRepository.findById(comment.getId())).thenReturn(Optional.of(comment));
-        when(userRepository.findByUserName("otheruser")).thenReturn(Optional.of(nonOwner));
+        when(userRepository.findByUserNameIgnoreCase("otheruser")).thenReturn(Optional.of(nonOwner));
 
         assertThrows(AccessDeniedException.class, () ->
                 commentService.deleteComment(post.getId(), comment.getId(), "otheruser"));
@@ -209,7 +209,7 @@ class CommentServiceTest {
                 .build();
 
         when(commentRepository.findById(comment.getId())).thenReturn(Optional.of(comment));
-        when(userRepository.findByUserName("testuser")).thenReturn(Optional.of(author));
+        when(userRepository.findByUserNameIgnoreCase("testuser")).thenReturn(Optional.of(author));
         when(commentRepository.countSubtree(comment.getId())).thenReturn(4);
 
         commentService.deleteComment(post.getId(), comment.getId(), "testuser");

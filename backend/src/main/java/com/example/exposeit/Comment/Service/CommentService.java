@@ -41,7 +41,7 @@ public class CommentService {
 
     @Transactional
     public CommentResponse createComment(UUID postId, CommentCreateRequest request, String username) {
-        User author = userRepository.findByUserName(username)
+        User author = userRepository.findByUserNameIgnoreCase(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
         if (!rateLimiter.allow(author.getId())) {
@@ -87,7 +87,7 @@ public class CommentService {
         if (!comment.getPost().getId().equals(postId)) {
             throw new CommentNotFoundException("Comment " + commentId + " does not belong to post " + postId);
         }
-        User user = userRepository.findByUserName(username)
+        User user = userRepository.findByUserNameIgnoreCase(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
         if (!comment.getAuthor().getId().equals(user.getId())) {
             throw new AccessDeniedException("You do not own this comment");

@@ -1,8 +1,11 @@
 package com.example.exposeit.auth;
 
 import com.example.exposeit.Authentication.Service.JWTService;
+import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -11,8 +14,8 @@ class JWTServiceTest {
     @Test
     void validateSecretKey_Valid256BitBase64Key_Succeeds() {
         JWTService jwtService = new JWTService();
-        // 32-byte (256-bit) Base64 encoded key
-        String validKey = "WmpnMmEyVmpNR0V4TWpVeFltWXlaR1UxT1dKaVkyTmpabUUzT1RRMllqaz0=";
+        // Generate random 256-bit key at runtime
+        String validKey = Base64.getEncoder().encodeToString(Jwts.SIG.HS256.key().build().getEncoded());
         ReflectionTestUtils.setField(jwtService, "SECRET_KEY", validKey);
         ReflectionTestUtils.setField(jwtService, "JwtExpiration", 900000L);
 

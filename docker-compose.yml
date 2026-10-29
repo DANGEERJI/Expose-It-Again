@@ -131,6 +131,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      APPLICATION_SECURITY_COOKIE_SECURE: ${APPLICATION_SECURITY_COOKIE_SECURE:-false}
     networks:
       - exposeit-network
     healthcheck:

@@ -1,19 +1,21 @@
 package com.example.exposeit.Post.Job;
 
+import com.example.exposeit.Post.Entity.PostDocument;
 import com.example.exposeit.Post.Repository.PostElasticSearchRepository;
 import com.example.exposeit.Post.Repository.PostRepository;
 import com.example.exposeit.Post.Service.PostIndexSyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
-import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
+import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Slf4j
 @Component
@@ -24,7 +26,7 @@ public class PostIndexRepairJob {
     private final ElasticsearchOperations elasticsearchOperations;
     private final PostIndexSyncService postIndexSyncService;
 
-    // Every 5 min: take Postgres posts created in the last 24h, check/multi-get from ES, index the missing ones
+    // Every 5 min: take Postgres posts created in the last 24h, check/multi-get from ES in bulk, index the missing ones
     @Scheduled(fixedRate = 300_000)
     public void repairRecentPosts() {
         try {
@@ -34,16 +36,41 @@ public class PostIndexRepairJob {
                 return;
             }
 
-            for (UUID postId : recentPostIds) {
-                try {
-                    boolean exists = elasticsearchOperations.exists(postId.toString(), IndexCoordinates.of("posts"));
-                    if (!exists) {
-                        log.info("Repairing missing ES document for post {}", postId);
-                        postIndexSyncService.indexPost(postId);
+            int batchSize = 1000;
+            Set<UUID> foundIds = new HashSet<>();
+
+            for (int i = 0; i < recentPostIds.size(); i += batchSize) {
+                List<UUID> batch = recentPostIds.subList(i, Math.min(i + batchSize, recentPostIds.size()));
+                List<String> idStrings = batch.stream().map(UUID::toString).toList();
+
+                NativeQuery query = NativeQuery.builder()
+                        .withIds(idStrings)
+                        .withPageable(PageRequest.of(0, idStrings.size()))
+                        .build();
+
+                SearchHits<PostDocument> hits = elasticsearchOperations.search(query, PostDocument.class);
+                hits.getSearchHits().forEach(h -> {
+                    if (h.getContent() != null && h.getContent().getId() != null) {
+                        foundIds.add(h.getContent().getId());
                     }
-                } catch (Exception e) {
-                    log.warn("Failed checking/repairing post {} in ES: {}", postId, e.getMessage());
+                });
+            }
+
+            List<UUID> missingIds = recentPostIds.stream()
+                    .filter(id -> !foundIds.contains(id))
+                    .toList();
+
+            if (!missingIds.isEmpty()) {
+                log.info("Repairing {} missing ES documents out of {} recent posts", missingIds.size(), recentPostIds.size());
+                for (UUID postId : missingIds) {
+                    try {
+                        postIndexSyncService.indexPost(postId);
+                    } catch (Exception ex) {
+                        log.warn("Failed indexing missing post {}: {}", postId, ex.getMessage());
+                    }
                 }
+            } else {
+                log.info("Recent post index repair complete: 0 missing out of {} posts checked", recentPostIds.size());
             }
         } catch (Exception e) {
             log.error("Error running repairRecentPosts job: {}", e.getMessage());
