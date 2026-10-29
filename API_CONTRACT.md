@@ -351,3 +351,4 @@ All exceptions return a consistent JSON schema across security filters and MVC c
 3. **Data Consistency**:
    - `likes`, `commentCount`, and `likedByMe` are hydrated from Postgres (single source of truth) during feed hydration.
    - Post counts in user profile and search results are eventually consistent via Elasticsearch indexing and background reconciliation jobs.
+
