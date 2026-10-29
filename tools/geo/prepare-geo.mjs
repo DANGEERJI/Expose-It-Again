@@ -214,6 +214,38 @@ async function main() {
   }
   console.log('- All 36 canonical state codes are uniquely present without duplicates or omissions.');
 
+  // Ensure RFC 7946 winding order (exterior ring counter-clockwise, holes clockwise)
+  function ringArea(ring) {
+    let area = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [x1, y1] = ring[i];
+      const [x2, y2] = ring[i + 1];
+      area += (x2 - x1) * (y2 + y1);
+    }
+    return area;
+  }
+
+  function rewindRings(rings) {
+    rings.forEach((ring, idx) => {
+      const a = ringArea(ring);
+      if (idx === 0) {
+        if (a < 0) ring.reverse();
+      } else {
+        if (a > 0) ring.reverse();
+      }
+    });
+  }
+
+  function rewindFeature(feature) {
+    if (feature.geometry.type === 'Polygon') {
+      rewindRings(feature.geometry.coordinates);
+    } else if (feature.geometry.type === 'MultiPolygon') {
+      feature.geometry.coordinates.forEach(rewindRings);
+    }
+  }
+
+  mappedFeatures.forEach(rewindFeature);
+
   // Sort features by code for deterministic output
   mappedFeatures.sort((a, b) => a.properties.code.localeCompare(b.properties.code));
   const fullResGeoJson = {
@@ -259,9 +291,10 @@ async function main() {
     process.exit(1);
   }
 
-  // Ensure frontend simplified GeoJSON only has { code, name } in properties
+  // Ensure frontend simplified GeoJSON only has { code, name } in properties and RFC 7946 winding
   const frontendData = JSON.parse(fs.readFileSync(FRONTEND_OUTPUT, 'utf8'));
   for (const f of frontendData.features) {
+    rewindFeature(f);
     f.properties = {
       code: f.properties.code,
       name: f.properties.name

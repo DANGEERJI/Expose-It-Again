@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   geoMercator,
   geoPath,
+  geoArea,
   type ExtendedFeature,
   type ExtendedFeatureCollection,
 } from "d3-geo";
@@ -37,7 +38,22 @@ export default function IndiaOutlineMap() {
         if (!res.ok) throw new Error("Failed to load map data");
         return res.json();
       })
-      .then((data: StateFeatureCollection) => setGeoData(data))
+      .then((data: StateFeatureCollection) => {
+        // Defensively ensure RFC 7946 winding order (exterior ring counter-clockwise on sphere)
+        data.features.forEach((feature) => {
+          if (feature.geometry && geoArea(feature) > 2 * Math.PI) {
+            const geom = feature.geometry;
+            if (geom.type === "Polygon") {
+              geom.coordinates.forEach((ring) => ring.reverse());
+            } else if (geom.type === "MultiPolygon") {
+              geom.coordinates.forEach((poly) => {
+                poly.forEach((ring) => ring.reverse());
+              });
+            }
+          }
+        });
+        setGeoData(data);
+      })
       .catch(() => setHasError(true));
   }, []);
 
@@ -79,8 +95,10 @@ export default function IndiaOutlineMap() {
               <path
                 key={feature.properties.code || idx}
                 d={d}
-                className="fill-surface-2 stroke-line-strong hover:fill-surface-3 transition-colors"
+                fill="#181C22"
+                stroke="#333B46"
                 strokeWidth="0.8"
+                className="fill-surface-2 stroke-line-strong hover:fill-surface-3 transition-colors"
               />
             );
           })}
@@ -99,19 +117,28 @@ export default function IndiaOutlineMap() {
                 <circle
                   cx={x}
                   cy={y}
-                  r="7"
-                  className="fill-accent/40 animate-ping"
+                  r="8"
+                  fill="#FF7A1A"
+                  className="fill-accent/40 animate-ping opacity-75"
                   style={{ animationDuration: `${2.5 + idx * 0.4}s` }}
                 />
                 {/* Outer halo */}
-                <circle cx={x} cy={y} r="5" className="fill-accent/30" />
+                <circle
+                  cx={x}
+                  cy={y}
+                  r="5"
+                  fill="#FF7A1A"
+                  className="fill-accent/30"
+                />
                 {/* Centre dot */}
                 <circle
                   cx={x}
                   cy={y}
                   r="3"
-                  className="fill-accent stroke-surface"
-                  strokeWidth="1"
+                  fill="#FF7A1A"
+                  stroke="#0B0D10"
+                  strokeWidth="1.5"
+                  className="fill-accent stroke-canvas"
                 />
               </g>
             );
