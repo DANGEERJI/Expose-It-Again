@@ -51,11 +51,20 @@ export type StateSummary = StateSummaryResponse;
 export interface CommentResponse {
   id: string;
   content: string;
-  userName: string;
-  createdAt: string; // ISO-8601 string
-  updatedAt: string | null;
+  authorUsername?: string;
+  userName?: string;
+  parentCommentId?: string | null;
+  depth?: number;
   replyCount: number;
-  isDeleted: boolean;
+  createdAt: string; // ISO-8601 string
+  updatedAt?: string | null;
+  isDeleted?: boolean;
+  replies?: CommentResponse[];
+}
+
+export interface CommentCreateRequest {
+  content: string;
+  parentCommentId?: string | null;
 }
 
 export interface PagedResponse<T> {
@@ -107,8 +116,5 @@ export interface PostCreateRequest {
   mediaFiles?: string[];
 }
 
-export interface CommentCreateRequest {
-  content: string;
-}
 
 

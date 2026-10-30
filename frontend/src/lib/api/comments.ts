@@ -21,20 +21,15 @@ export async function getRootComments(
 
 export async function getReplies(
   postId: string,
-  commentId: string,
-  page: number = 0,
-  size: number = 10
-): Promise<PagedResponse<CommentResponse>> {
-  const response = await api.get<PagedResponse<CommentResponse>>(
-    `/posts/${postId}/comments/${commentId}/replies`,
-    {
-      params: { page, size },
-    }
+  commentId: string
+): Promise<CommentResponse[]> {
+  const response = await api.get<CommentResponse[]>(
+    `/posts/${postId}/comments/${commentId}/replies`
   );
   return response.data;
 }
 
-export async function createRootComment(
+export async function createComment(
   postId: string,
   payload: CommentCreateRequest
 ): Promise<CommentResponse> {
@@ -45,16 +40,22 @@ export async function createRootComment(
   return response.data;
 }
 
+export async function createRootComment(
+  postId: string,
+  payload: CommentCreateRequest
+): Promise<CommentResponse> {
+  return createComment(postId, payload);
+}
+
 export async function createReply(
   postId: string,
   commentId: string,
-  payload: CommentCreateRequest
+  payload: Omit<CommentCreateRequest, "parentCommentId">
 ): Promise<CommentResponse> {
-  const response = await api.post<CommentResponse>(
-    `/posts/${postId}/comments/${commentId}/replies`,
-    payload
-  );
-  return response.data;
+  return createComment(postId, {
+    ...payload,
+    parentCommentId: commentId,
+  });
 }
 
 export async function deleteComment(
@@ -63,4 +64,3 @@ export async function deleteComment(
 ): Promise<void> {
   await api.delete(`/posts/${postId}/comments/${commentId}`);
 }
-
