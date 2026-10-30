@@ -34,16 +34,13 @@ export function LocationField({
     status: geoStatus,
   } = useGeolocation();
 
-  // Reset state during render if value becomes null, or start resolving
+  // Reset state during render if value becomes null
   if (value !== prevValue) {
     setPrevValue(value);
     if (!value) {
       setResolvedState(null);
       setIsOutsideIndia(false);
-      setIsResolving(false);
       onStateResolved?.(null, false);
-    } else {
-      setIsResolving(true);
     }
   }
 

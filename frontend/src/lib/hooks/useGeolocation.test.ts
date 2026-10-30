@@ -178,3 +178,4 @@ describe("useGeolocation", () => {
     expect(result.current.error).toBeNull();
   });
 });
+

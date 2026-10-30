@@ -31,8 +31,8 @@ const postSchema = z.object({
     .array(z.string())
     .min(1, "Select at least 1 category")
     .max(3, "Select at most 3 categories"),
-  latitude: z.number({ required_error: "Location is required" }),
-  longitude: z.number({ required_error: "Location is required" }),
+  latitude: z.number({ message: "Location is required" }),
+  longitude: z.number({ message: "Location is required" }),
 });
 
 type PostFormData = z.infer<typeof postSchema>;

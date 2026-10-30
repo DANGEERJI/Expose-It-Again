@@ -170,7 +170,7 @@ export default function UserProfilePage() {
             {isOwnProfile && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
@@ -227,7 +227,7 @@ export default function UserProfilePage() {
               <div className="pt-2 flex justify-center">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="md"
                   onClick={() => fetchNextPage()}
                   disabled={isFetchingNextPage}

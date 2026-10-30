@@ -90,7 +90,7 @@ export function ExploreNearView({
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={handleUseMyLocation}
             disabled={isLocating}

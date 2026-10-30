@@ -272,3 +272,4 @@ All screenshots were captured across 5 desktop/tablet/mobile breakpoints:
 2. **`/pick-state` Page Preserved**: `frontend/src/app/(app)/pick-state` untouched.
 3. **Solid Sticky Bars**: Every header on `/create`, `/explore`, and `/u/[userName]` is opaque and solid (`bg-canvas border-b border-line z-30`).
 4. **Fluid Layout Architecture**: Rem/fr/clamp spacing, auto-fill card grid, zero fixed pixel containers per Section 5.6.
+

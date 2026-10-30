@@ -47,7 +47,6 @@ export function ExploreStateView() {
               counts={countsByCode}
               selectedCode={selectedCode}
               onSelect={handleStateClick}
-              showLegend={true}
             />
           </div>
 
@@ -79,3 +78,4 @@ export function ExploreStateView() {
     </div>
   );
 }
+
