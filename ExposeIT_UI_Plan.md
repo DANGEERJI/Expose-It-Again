@@ -376,7 +376,7 @@ Layout (top to bottom): header row (Avatar 36, author name linking to `/u/<name>
 - Deleting a comment with replies: dialog text mentions "and its N replies" using `replyCount`.
 
 ### 8.9 Create `/create`
-- Page title "Report an issue". Single column (max-w 640); on desktop the location map sits under the fields (no side-by-side).
+- Page title "Report an issue". Single column (`max-w-[40rem]`, centred in the fluid main area); on desktop the location map sits under the fields (no side-by-side).
 - **Fields** (`react-hook-form` + `zod`, same limits as the backend): Title (1–200, counter), Description (1–5000, counter), **Category** (`CategoryPicker`: chips, select 1–3, error if 0 or > 3), **Location** (`LocationField`): required.
 - **LocationField:** shows a `LocationPicker` map (height 320 mobile / 380 desktop). Nothing is pre-selected: Submit stays disabled until a pin exists. Buttons: "Use my location" (browser Geolocation; handle denied/unavailable with an inline message), and tap/click to place, drag to adjust. Below the map, a live line: `📍 Punjab` (client-side `findStateByPoint`) or, if it returns nothing, a danger message "This location is outside India. Pick a location within India." and Submit disabled. The server response is authoritative.
 - No photo upload UI. A muted note is allowed: "Photo uploads aren't available yet."
@@ -385,7 +385,7 @@ Layout (top to bottom): header row (Avatar 36, author name linking to `/u/<name>
 
 ### 8.10 Explore `/explore`
 `Segmented` control at top: **Near a place | By state** (state stored in the URL: `?view=near|state`).
-- **Near a place:** `LocationPicker` (map, with a radius circle) + radius slider (1–100 km) + "Use my location". Results come from `GET /api/posts` with `lat/lon/radiusKm` and `sort=latest`. Desktop: map left (sticky), results list right. Mobile: map on top (45 vh), results below as cards. Result markers are drawn on the map for the loaded page; hovering/tapping a card highlights its marker. Initial state before any pin: prompt "Drop a pin or use your location to see nearby issues." (no request is sent).
+- **Near a place:** `LocationPicker` (map, with a radius circle) + radius slider (1–100 km) + "Use my location". Results come from `GET /api/posts` with `lat/lon/radiusKm` and `sort=latest`. Desktop: map left (sticky), results list right. Mobile: map on top (45 dvh), results below as cards. Result markers are drawn on the map for the loaded page; hovering/tapping a card highlights its marker. Initial state before any pin: prompt "Drop a pin or use your location to see nearby issues." (no request is sent).
   Button "Open in Home with these filters" → `/dashboard?lat=…&lon=…&r=…`.
 - **By state:** large `IndiaMap` with shading by `postCount`, legend, `StateList` beside/under it. Selecting a state shows `StatePanel` (name, issue count, button "See issues" → `/dashboard?state=<code>`).
 
@@ -529,18 +529,25 @@ composer errors (empty, over limit, 429), delete-post dialog, delete-comment dia
 Commit after every finished P5 item ("ui: P5-0N <summary>"), final commit "ui: phase 5". Brand is "ExposeIt". Raw output only, NOT RUN where applicable, never print .env.
 ```
 
-### Phase 6 — Create, Explore, Profile
-- `P6-01` `LocationPicker` (Section 9) with local pin icon, bounds, geolocation hook, radius circle.
-- `P6-02` `/create` (8.9) with `PostForm`, `CategoryPicker`, `LocationField`, client-side state hint, all errors.
-- `P6-03` `/explore` (8.10) both modes with URL-synced view, markers, "Open in Home".
-- `P6-04` `/u/[userName]` (8.11) with Log out.
-- `P6-05` Delete `MapPicker.tsx` and any remaining unused code.
-- `P6-06` Tests: `findStateByPoint`, form validation, create flow with MSW, location outside India blocking submit.
+### Phase 6 — Create, Explore, Profile (+ two carry-over fixes)
+Precondition: Phase 5 is committed. Layout follows Section 5.6; sticky bars are SOLID (5.2); commit after every item.
+- `P6-00a` **PostCard click bug (Phase 4/5 defect):** today only the "Comments" button opens `/post/<id>`. The WHOLE card must open the post (stretched-link pattern from 8.6: the title is the real `<a>`/`Link` with an `::after` overlay covering the card; author link, Upvote, Comments, Share and any menu sit above it with `relative z-10`). Requirements: clicking blank card space, title, description, badges or footer gaps opens the post; clicking Upvote, Share, Comments (→ `#comments`) or the author link does NOT open the post; middle-click / Ctrl+click opens a new tab; keyboard Tab → Enter on the title works; visible focus ring on the card; text can still be selected. Applies everywhere PostCard is used (Home, Explore results, profile). Tests (RTL + Playwright) for each bullet.
+- `P6-00b` **Seed script does not create comments (Phase 4 defect).** Fix `tools/seed-dev-data.mjs` so a run ends with real comment data: ≥ 60 posts with at least one comment, ≥ 25 posts with threads, ≥ 5 posts with a reply chain down to depth 5, ≥ 300 comments in total, authors rotated over the seed users. Never swallow errors: log every failed request (status + body) and the count of failures; respect the 1 comment / 2 s / user limit by pacing and rotating users; resumable top-up (running it again only adds what is missing and never duplicates posts). End-of-run verification table (from the API, not from local counters): total posts, total comments, comments per depth 0–5, posts with ≥ 1 comment, then wait ~10 s (comment counts are eventually consistent) and print the feed's `commentCount` sum; exit non-zero if any threshold is missed. Find and report why comments were not created before (e.g. wrong payload, 429s, errors ignored). Run it and paste the raw summary.
+- `P6-01` `LocationPicker` on the shared Leaflet base from Phase 5 (Section 9): click to place, draggable pin, `radiusKm` circle, result `markers` with highlight, India bounds, `useGeolocation` hook (granted / denied / unavailable / timeout states).
+- `P6-02` `/create` (8.9) with `PostForm`, `CategoryPicker` (1–3), `LocationField` with the live state hint via `findStateByPoint` and the outside-India block, zod rules identical to the backend, backend `errors` mapped to fields, 429 banner, `beforeunload` guard only when dirty, success → toast + navigate to `/post/<id>`; invalidate feeds. Replace the placeholder.
+- `P6-03` `/explore` (8.10): `Segmented` Near a place | By state (URL `?view=`), near mode with radius slider and markers, state mode with the shaded `IndiaMap` (counts from `GET /api/states`), `StateList`, `StatePanel` → `/dashboard?state=<code>`, and "Open in Home with these filters" → `/dashboard?lat=&lon=&r=`. Replace the placeholder. Do not change the look of `/pick-state`.
+- `P6-04` `/u/[userName]` (8.11): header, infinite list of that user's posts with `likedByMe`, own profile shows Log out (calls logout, clears the React Query cache, navigates to `/login`), unknown user → friendly "User not found". The nav Profile item points to `/u/<currentUser>`. Replace the placeholder.
+- `P6-05` Delete `MapPicker.tsx` and any remaining unused code (lint warnings must reach 0).
+- `P6-06` Tests (Vitest + RTL + MSW + Playwright where noted): `findStateByPoint`, form validation, create flow, outside-India blocks submit, geolocation denied path, Explore URL sync, profile pagination and logout, PostCard click behaviour (P6-00a).
+- `P6-07` Real-backend checks (raw output or NOT RUN): (a) create a post in Punjab through the UI with the pin: paste the `POST /api/posts` response (`state: IN-PB`) and the page it lands on; (b) force a London pin through the API with curl: 400 `Location must be within India`, and in the UI the submit is blocked with the message; (c) create 6 posts within a minute: the 6th shows the 429 banner (paste the response); (d) Explore near: pin on Chandigarh, radius 10 km: results and markers match `GET /api/posts?lat&lon&radiusKm` output; (e) Explore state: click Punjab → panel count equals `GET /api/states` → "See issues" lands on `/dashboard?state=IN-PB` with the chip; (f) profile of a seed user shows their posts, own profile Log out works and the next page load redirects to `/login`; (g) geolocation denied (Playwright permission) shows the inline message and the pin can still be placed by clicking; (h) seeded data check: open 3 posts from Home by clicking different parts of the card; open a post that now has seeded comments.
 Prompt:
 ```
-Read ExposeIT_UI_Plan.md (Sections 0, 5, 7, 8.9, 8.10, 8.11, 9, 10). Do ONLY Phase 6 (P6-01 … P6-06).
-Report: UI_REPORT_P6.md with screenshots of create (empty, valid, outside-India error, server error),
-explore near/state modes, profile. Commit: "ui: phase 6".
+Read ExposeIT_UI_Plan.md (Sections 0, 5, 5.2, 5.6, 7, 8.6, 8.9, 8.10, 8.11, 9, 10). Do ONLY Phase 6 (P6-00a … P6-07), using exactly these IDs.
+Commit after every finished item ("ui: P6-0N <summary>"); final commit "ui: phase 6". Brand is "ExposeIt". Raw output only, NOT RUN where applicable,
+never print .env or seed passwords. Do not touch backend files (git status --short backend must be empty) and do not change /pick-state.
+Report: UI_REPORT_P6.md (table first: ID | required | DONE/PARTIAL/NOT DONE/NOT RUN | file:line proof) with screenshots (375/768/1280/1536/1920) of
+create (empty, valid with state hint, outside-India error, 429/server error), explore near and state modes, profile (own and other), and a Home
+screenshot after the seed fix showing posts with comment counts. List every file name.
 ```
 
 ### Phase 7 — Polish and QA
