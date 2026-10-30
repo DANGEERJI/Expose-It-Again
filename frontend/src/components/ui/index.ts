@@ -16,4 +16,5 @@ export * from "./Segmented";
 export * from "./EmptyState";
 export * from "./ErrorState";
 export * from "./Logo";
+export * from "./DropdownMenu";
 
