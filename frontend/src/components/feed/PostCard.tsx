@@ -22,28 +22,43 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
   const timeDisplay = timeAgo(post.createdAt);
   const fullDateTime = formatDateTime(post.createdAt);
 
+  const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+    // If text was selected by user dragging, do not navigate
+    const selection = window.getSelection();
+    if (selection && selection.toString().trim().length > 0) {
+      return;
+    }
+    // If click originated from an interactive element (button, link, input), let it handle its own action
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, textarea, [role='button']")) {
+      return;
+    }
+    // Otherwise, click the title link
+    const titleLink = e.currentTarget.querySelector<HTMLAnchorElement>(
+      `a[href="/post/${post.id}"]`
+    );
+    if (titleLink) {
+      titleLink.click();
+    }
+  };
+
   return (
     <article
       aria-labelledby={`post-title-${post.id}`}
+      onClick={handleCardClick}
       className={cn(
-        "relative group w-full rounded-[--radius-card] border border-line bg-surface/80 p-4 md:p-5 transition-all duration-150",
+        "relative group w-full rounded-[--radius-card] border border-line bg-surface/80 p-4 md:p-5 transition-all duration-150 cursor-pointer",
         "hover:border-line-strong hover:bg-surface-2/60",
+        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-canvas",
         className
       )}
     >
-      {/* Stretched Link to /post/[id] for entire card */}
-      <Link
-        href={`/post/${post.id}`}
-        className="absolute inset-0 z-0 rounded-[--radius-card] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        aria-label={`View issue: ${post.title}`}
-      />
-
-      {/* 1. Header row */}
+      {/* 1. Header row - sits above the stretched-link overlay with relative z-10 */}
       <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href={`/u/${author}`}
-            className="shrink-0 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-accent rounded-full"
+            className="shrink-0 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-accent rounded-full cursor-pointer"
             aria-label={`Profile of ${author}`}
           >
             <Avatar username={author} size={36} />
@@ -51,7 +66,7 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
           <div className="flex items-center gap-1.5 text-xs truncate">
             <Link
               href={`/u/${author}`}
-              className="font-medium text-fg hover:underline truncate focus-visible:outline-none"
+              className="font-medium text-fg hover:underline truncate focus-visible:outline-none cursor-pointer"
             >
               {author}
             </Link>
@@ -75,22 +90,28 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
         )}
       </div>
 
-      {/* 2. Title (2-line clamp) */}
+      {/* 2. Title (2-line clamp) - contains the real Link with stretched-link pseudo-overlay */}
       <h2
         id={`post-title-${post.id}`}
-        className="relative z-0 mt-3 font-semibold text-base md:text-lg text-fg line-clamp-2 leading-snug group-hover:text-accent transition-colors"
+        className="mt-3 font-semibold text-base md:text-lg text-fg line-clamp-2 leading-snug group-hover:text-accent transition-colors"
       >
-        {post.title}
+        <Link
+          href={`/post/${post.id}`}
+          aria-label={`View issue: ${post.title}`}
+          className="after:absolute after:inset-0 after:rounded-[--radius-card] after:z-0 focus:outline-none cursor-pointer"
+        >
+          {post.title}
+        </Link>
       </h2>
 
-      {/* 3. Description (3-line clamp) */}
-      <p className="relative z-0 mt-1.5 text-sm text-fg-muted line-clamp-3 leading-relaxed">
+      {/* 3. Description (3-line clamp) - text can still be selected */}
+      <p className="relative z-0 mt-1.5 text-sm text-fg-muted line-clamp-3 leading-relaxed select-text">
         {post.description}
       </p>
 
       {/* 4. Category Badges */}
       {post.categories && post.categories.length > 0 && (
-        <div className="relative z-10 mt-3.5 flex flex-wrap gap-1.5">
+        <div className="relative z-0 mt-3.5 flex flex-wrap gap-1.5">
           {post.categories.map((catValue) => {
             const meta = getCategoryMeta(catValue);
             if (!meta) return null;
@@ -115,7 +136,7 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
         </div>
       )}
 
-      {/* 5. Footer Row (Buttons sit above the stretched link) */}
+      {/* 5. Footer Row (Buttons sit above the stretched link with relative z-10) */}
       <div className="relative z-10 mt-auto pt-3 border-t border-line/40 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {/* Upvote button */}
@@ -130,7 +151,7 @@ export const PostCard = memo(function PostCard({ post, className }: PostCardProp
             href={`/post/${post.id}#comments`}
             aria-label={`${post.commentCount ?? 0} comments`}
             className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[--radius-control] text-xs font-medium text-fg-muted hover:text-fg bg-surface-2 hover:bg-surface-3 transition-colors select-none",
+              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[--radius-control] text-xs font-medium text-fg-muted hover:text-fg bg-surface-2 hover:bg-surface-3 transition-colors select-none cursor-pointer",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             )}
           >
