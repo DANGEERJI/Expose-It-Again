@@ -91,7 +91,7 @@ describe("useUpvote hook optimistic updates and error rollback", () => {
   it("optimistically updates likes and likedByMe across cached feed and post detail", async () => {
     vi.mocked(postsApi.upvotePost).mockResolvedValue(undefined);
 
-    const { result } = renderHook(() => useUpvote("p1", false), { wrapper });
+    const { result } = renderHook(() => useUpvote("p1"), { wrapper });
 
     act(() => {
       result.current.mutate(false);
@@ -121,7 +121,7 @@ describe("useUpvote hook optimistic updates and error rollback", () => {
     };
     vi.mocked(postsApi.upvotePost).mockRejectedValue(rateLimitError);
 
-    const { result } = renderHook(() => useUpvote("p1", false), { wrapper });
+    const { result } = renderHook(() => useUpvote("p1"), { wrapper });
 
     act(() => {
       result.current.mutate(false);

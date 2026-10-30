@@ -4,6 +4,7 @@ import React from "react";
 import {
   DEFAULT_TILE_URL,
   DEFAULT_TILE_ATTRIBUTION,
+  DEFAULT_TILE_CLASSNAME,
   INDIA_BOUNDS,
   INDIA_CENTER,
   createAccentPinIcon,
@@ -11,13 +12,13 @@ import {
 import { LocationMiniMapSkeleton } from "./LocationMiniMap";
 
 describe("LeafletBase", () => {
-  it("uses Carto dark tiles as default", () => {
-    expect(DEFAULT_TILE_URL).toContain("cartocdn.com/dark_all");
+  it("uses keyless OpenStreetMap tiles as default without requiring an API key", () => {
+    expect(DEFAULT_TILE_URL).toContain("tile.openstreetmap.org");
+    expect(DEFAULT_TILE_CLASSNAME).toBe("exposeit-dark-tiles");
   });
 
-  it("includes OpenStreetMap and CARTO in tile attribution", () => {
+  it("includes OpenStreetMap in tile attribution", () => {
     expect(DEFAULT_TILE_ATTRIBUTION).toContain("OpenStreetMap");
-    expect(DEFAULT_TILE_ATTRIBUTION).toContain("CARTO");
   });
 
   it("defines India bounds properly", () => {

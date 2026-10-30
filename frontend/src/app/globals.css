@@ -27,3 +27,8 @@
 html { background: var(--color-canvas); color: var(--color-fg); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* Dark theme filter for OpenStreetMap Leaflet tiles */
+.exposeit-dark-tiles {
+  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+}

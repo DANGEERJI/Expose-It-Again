@@ -1,11 +1,33 @@
 import L from "leaflet";
 
+/**
+ * Map tile URL configuration:
+ * CARTO now requires an API key for `basemaps.cartocdn.com` tiles; unauthenticated
+ * requests receive tiles watermarked with "API KEY REQUIRED".
+ *
+ * Priority:
+ * 1. NEXT_PUBLIC_TILE_URL (explicit custom tile template)
+ * 2. NEXT_PUBLIC_CARTO_API_KEY (uses CARTO dark tiles with the provided key)
+ * 3. OpenStreetMap standard tiles (https://tile.openstreetmap.org/{z}/{x}/{y}.png),
+ *    styled dark via `.exposeit-dark-tiles` CSS filter, completely free and keyless.
+ */
+const cartoKey = process.env.NEXT_PUBLIC_CARTO_API_KEY;
+
 export const DEFAULT_TILE_URL =
   process.env.NEXT_PUBLIC_TILE_URL ||
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+  (cartoKey
+    ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${cartoKey}`
+    : "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
 
 export const DEFAULT_TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
+  DEFAULT_TILE_URL.includes("cartocdn.com")
+    ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
+    : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
+
+export const DEFAULT_TILE_CLASSNAME =
+  DEFAULT_TILE_URL.includes("tile.openstreetmap.org")
+    ? "exposeit-dark-tiles"
+    : undefined;
 
 export const INDIA_BOUNDS: L.LatLngBoundsLiteral = [
   [5, 66],

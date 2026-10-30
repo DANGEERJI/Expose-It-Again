@@ -9,15 +9,15 @@ describe("axios client and interceptors", () => {
   beforeEach(() => {
     requestLogs = [];
     originalLocation = window.location;
-    delete (window as unknown as { location?: Location }).location;
-    window.location = {
+    delete (window as unknown as { location?: unknown }).location;
+    (window as unknown as { location: unknown }).location = {
       pathname: "/dashboard",
       href: "http://localhost:3000/dashboard",
-    } as unknown as Location;
+    };
   });
 
   afterEach(() => {
-    window.location = originalLocation;
+    (window as unknown as { location: unknown }).location = originalLocation;
     vi.restoreAllMocks();
   });
 

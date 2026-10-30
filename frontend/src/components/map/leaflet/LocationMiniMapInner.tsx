@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import {
   DEFAULT_TILE_URL,
   DEFAULT_TILE_ATTRIBUTION,
+  DEFAULT_TILE_CLASSNAME,
   INDIA_BOUNDS,
   createAccentPinIcon,
 } from "./LeafletBase";
@@ -51,6 +52,7 @@ export default function LocationMiniMapInner({
         <TileLayer
           url={DEFAULT_TILE_URL}
           attribution={DEFAULT_TILE_ATTRIBUTION}
+          className={DEFAULT_TILE_CLASSNAME}
           maxZoom={18}
         />
         <Marker position={[lat, lon]} icon={pinIcon} interactive={false} />

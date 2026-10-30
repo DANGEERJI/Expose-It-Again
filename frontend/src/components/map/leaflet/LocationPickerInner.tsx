@@ -14,6 +14,7 @@ import "leaflet/dist/leaflet.css";
 import {
   DEFAULT_TILE_URL,
   DEFAULT_TILE_ATTRIBUTION,
+  DEFAULT_TILE_CLASSNAME,
   INDIA_BOUNDS,
   INDIA_CENTER,
   createAccentPinIcon,
@@ -115,6 +116,7 @@ export default function LocationPickerInner({
         <TileLayer
           url={DEFAULT_TILE_URL}
           attribution={DEFAULT_TILE_ATTRIBUTION}
+          className={DEFAULT_TILE_CLASSNAME}
           maxZoom={18}
         />
 
@@ -185,4 +187,3 @@ export default function LocationPickerInner({
     </div>
   );
 }
-
