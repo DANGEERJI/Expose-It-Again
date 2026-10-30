@@ -2,25 +2,35 @@
 
 import { useState, useCallback } from "react";
 
+export type GeolocationStatus =
+  | "idle"
+  | "loading"
+  | "granted"
+  | "denied"
+  | "unavailable"
+  | "timeout";
+
 export interface GeolocationState {
   coords: { lat: number; lon: number } | null;
   error: string | null;
   loading: boolean;
+  status: GeolocationStatus;
 }
 
 export function useGeolocation() {
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<GeolocationStatus>("idle");
 
   const requestLocation = useCallback(
     (onSuccess?: (coords: { lat: number; lon: number }) => void) => {
       if (typeof window === "undefined" || !navigator.geolocation) {
+        setStatus("unavailable");
         setError("Geolocation is not supported by your browser");
         return;
       }
 
-      setLoading(true);
+      setStatus("loading");
       setError(null);
 
       navigator.geolocation.getCurrentPosition(
@@ -30,14 +40,18 @@ export function useGeolocation() {
             lon: Math.round(position.coords.longitude * 10000) / 10000,
           };
           setCoords(newCoords);
-          setLoading(false);
+          setStatus("granted");
           onSuccess?.(newCoords);
         },
         (err) => {
-          setLoading(false);
           if (err.code === err.PERMISSION_DENIED) {
+            setStatus("denied");
             setError("Location permission denied");
+          } else if (err.code === err.TIMEOUT) {
+            setStatus("timeout");
+            setError("Location request timed out");
           } else {
+            setStatus("unavailable");
             setError("Location unavailable");
           }
         },
@@ -50,12 +64,14 @@ export function useGeolocation() {
   const clearLocation = useCallback(() => {
     setCoords(null);
     setError(null);
+    setStatus("idle");
   }, []);
 
   return {
     coords,
     error,
-    loading,
+    loading: status === "loading",
+    status,
     requestLocation,
     clearLocation,
   };
