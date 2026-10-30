@@ -67,7 +67,6 @@ export function CommentItem({
   // All replies (depth >= 1) render at the exact same indent under the root's replies container (ml-6 md:ml-8 border-l border-line)
   // Deeper replies (depth >= 2) show the "↳ replying to @name" prefix without any additional indentation.
   const isRoot = depth === 0;
-  const isDeeper = depth >= 1; // Any reply under root or deeper
 
   return (
     <div

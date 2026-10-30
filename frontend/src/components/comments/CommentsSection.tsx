@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId } from "react";
-import { MessageSquare, Loader2 } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { CommentComposer } from "./CommentComposer";
 import { CommentItem } from "./CommentItem";
 import { Button } from "@/components/ui/Button";

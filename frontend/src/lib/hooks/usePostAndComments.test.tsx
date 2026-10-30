@@ -9,6 +9,7 @@ import { useDeleteComment } from "./useDeleteComment";
 import * as postsApi from "@/lib/api/posts";
 import * as commentsApi from "@/lib/api/comments";
 import { queryKeys } from "@/lib/queryKeys";
+import type { PostResponse, PagedResponse, CommentResponse } from "@/lib/types";
 
 vi.mock("@/lib/api/posts");
 vi.mock("@/lib/api/comments");
@@ -59,7 +60,9 @@ describe("P5-02 Data Hooks", () => {
         createdAt: new Date().toISOString(),
       };
 
-      vi.mocked(postsApi.getPostById).mockResolvedValue(mockPost as any);
+      vi.mocked(postsApi.getPostById).mockResolvedValue(
+        mockPost as unknown as PostResponse
+      );
 
       const { result } = renderHook(() => usePost("post-123"), {
         wrapper: createWrapper(queryClient),
@@ -89,7 +92,9 @@ describe("P5-02 Data Hooks", () => {
         last: true,
       };
 
-      vi.mocked(commentsApi.getRootComments).mockResolvedValue(mockPaged as any);
+      vi.mocked(commentsApi.getRootComments).mockResolvedValue(
+        mockPaged as unknown as PagedResponse<CommentResponse>
+      );
 
       const { result } = renderHook(() => useComments("post-123"), {
         wrapper: createWrapper(queryClient),
@@ -128,7 +133,9 @@ describe("P5-02 Data Hooks", () => {
         replyCount: 0,
         createdAt: new Date().toISOString(),
       };
-      vi.mocked(commentsApi.createComment).mockResolvedValue(newComment as any);
+      vi.mocked(commentsApi.createComment).mockResolvedValue(
+        newComment as unknown as CommentResponse
+      );
 
       const { result } = renderHook(() => useCreateComment("post-123"), {
         wrapper: createWrapper(queryClient),
@@ -139,15 +146,17 @@ describe("P5-02 Data Hooks", () => {
       });
 
       // Assert post commentCount incremented
-      const updatedPost = queryClient.getQueryData<any>(queryKeys.post("post-123"));
-      expect(updatedPost.commentCount).toBe(3);
+      const updatedPost = queryClient.getQueryData<PostResponse>(
+        queryKeys.post("post-123")
+      );
+      expect(updatedPost?.commentCount).toBe(3);
 
       // Assert comments cache updated with newComment at head
-      const updatedComments = queryClient.getQueryData<any>(
-        queryKeys.comments("post-123")
-      );
-      expect(updatedComments.pages[0].content[0].id).toBe("c-new");
-      expect(updatedComments.pages[0].content).toHaveLength(2);
+      const updatedComments = queryClient.getQueryData<{
+        pages: { content: CommentResponse[] }[];
+      }>(queryKeys.comments("post-123"));
+      expect(updatedComments?.pages[0].content[0].id).toBe("c-new");
+      expect(updatedComments?.pages[0].content).toHaveLength(2);
     });
 
     it("deletes comment and decrements post commentCount by 1 + replyCount", async () => {
@@ -172,7 +181,9 @@ describe("P5-02 Data Hooks", () => {
         ],
       });
 
-      vi.mocked(commentsApi.deleteComment).mockResolvedValue(undefined as any);
+      vi.mocked(commentsApi.deleteComment).mockResolvedValue(
+        undefined as unknown as void
+      );
 
       const { result } = renderHook(() => useDeleteComment("post-123"), {
         wrapper: createWrapper(queryClient),
@@ -186,14 +197,16 @@ describe("P5-02 Data Hooks", () => {
       });
 
       // Total removed = 1 + 2 = 3. 5 - 3 = 2
-      const updatedPost = queryClient.getQueryData<any>(queryKeys.post("post-123"));
-      expect(updatedPost.commentCount).toBe(2);
-
-      const updatedComments = queryClient.getQueryData<any>(
-        queryKeys.comments("post-123")
+      const updatedPost = queryClient.getQueryData<PostResponse>(
+        queryKeys.post("post-123")
       );
-      expect(updatedComments.pages[0].content).toHaveLength(1);
-      expect(updatedComments.pages[0].content[0].id).toBe("c-keep");
+      expect(updatedPost?.commentCount).toBe(2);
+
+      const updatedComments = queryClient.getQueryData<{
+        pages: { content: CommentResponse[] }[];
+      }>(queryKeys.comments("post-123"));
+      expect(updatedComments?.pages[0].content).toHaveLength(1);
+      expect(updatedComments?.pages[0].content[0].id).toBe("c-keep");
     });
   });
 });

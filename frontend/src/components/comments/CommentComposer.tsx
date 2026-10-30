@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import axios from "axios";
-import { AlertCircle, Loader2, Send } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useCreateComment } from "@/lib/hooks/useCreateComment";
 import { cn } from "@/lib/cn";

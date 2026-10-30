@@ -80,6 +80,10 @@ function sleep(ms) {
 }
 
 function parseCookies(res) {
+  const cookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  if (cookies.length > 0) {
+    return cookies.map((c) => c.split(";")[0].trim()).join("; ");
+  }
   const setCookie = res.headers.get("set-cookie");
   if (!setCookie) return "";
   return setCookie
@@ -179,10 +183,26 @@ async function main() {
     }
 
     // Always authenticate to obtain fresh, valid session cookies
-    const loginRes = await apiRequest("/auth/login", {
+    let loginRes = await apiRequest("/auth/login", {
       method: "POST",
       body: JSON.stringify({ userName: existing.userName, password: existing.password }),
     });
+
+    if (!loginRes.ok) {
+      // Try registering if user doesn't exist yet
+      await apiRequest("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          userName: existing.userName,
+          email: existing.email,
+          password: existing.password,
+        }),
+      });
+      loginRes = await apiRequest("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ userName: existing.userName, password: existing.password }),
+      });
+    }
 
     if (loginRes.ok) {
       existing.cookie = parseCookies(loginRes);

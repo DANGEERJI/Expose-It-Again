@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PostDetailPage from "./page";
 import * as postsApi from "@/lib/api/posts";
 import * as authApi from "@/lib/api/auth";
-import { queryKeys } from "@/lib/queryKeys";
+import type { PostResponse } from "@/lib/types";
 
 vi.mock("@/lib/api/posts");
 vi.mock("@/lib/api/auth");
@@ -81,7 +81,9 @@ describe("P5-06 PostDetailPage", () => {
       createdAt: new Date().toISOString(),
     };
 
-    vi.mocked(postsApi.getPostById).mockResolvedValue(mockPost as any);
+    vi.mocked(postsApi.getPostById).mockResolvedValue(
+      mockPost as unknown as PostResponse
+    );
     // User is the author
     vi.mocked(authApi.getCurrentUser).mockResolvedValue({
       userName: "original_author",
@@ -123,8 +125,12 @@ describe("P5-06 PostDetailPage", () => {
       createdAt: new Date().toISOString(),
     };
 
-    vi.mocked(postsApi.getPostById).mockResolvedValue(mockPost as any);
-    vi.mocked(postsApi.upvotePost).mockResolvedValue(undefined as any);
+    vi.mocked(postsApi.getPostById).mockResolvedValue(
+      mockPost as unknown as PostResponse
+    );
+    vi.mocked(postsApi.upvotePost).mockResolvedValue(
+      undefined as unknown as void
+    );
     vi.mocked(authApi.getCurrentUser).mockResolvedValue({
       userName: "visitor",
       role: "USER",
@@ -157,7 +163,9 @@ describe("P5-06 PostDetailPage", () => {
 
     // Assert feed cache was updated optimistically
     await waitFor(() => {
-      const feedData = client.getQueryData<any>(["feed", ""]);
+      const feedData = client.getQueryData<{
+        pages: { content: PostResponse[] }[];
+      }>(["feed", ""]);
       expect(feedData?.pages[0]?.content[0]?.likedByMe).toBe(true);
       expect(feedData?.pages[0]?.content[0]?.likes).toBe(6);
     });

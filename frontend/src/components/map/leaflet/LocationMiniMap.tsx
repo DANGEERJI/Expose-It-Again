@@ -2,7 +2,7 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
-import { MapPin, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { LocationMiniMapInnerProps } from "./LocationMiniMapInner";
 import { cn } from "@/lib/cn";
 

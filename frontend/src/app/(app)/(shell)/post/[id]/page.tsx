@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -173,12 +172,13 @@ export default function PostDetailPage() {
         {topBar}
         <div className="py-16 px-4 flex justify-center">
           <ErrorState
-            title="Could not load issue"
-            description={
+            message={
               error?.message ||
               "An unexpected error occurred while loading this issue."
             }
-            onRetry={() => refetch()}
+            onRetry={() => {
+              refetch();
+            }}
           />
         </div>
       </div>
