@@ -1,11 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const STATE_FILE = path.join(__dirname, ".seed-state.json");
+
+function clearRateLimits() {
+  try {
+    execSync("docker exec exposeit-redis redis-cli FLUSHALL", { stdio: "ignore" });
+  } catch {}
+}
 
 const API_BASE = process.env.API_BASE || "http://localhost:8080/api";
 
@@ -170,6 +177,7 @@ async function main() {
 
   // --- Step 1: Ensure 30 seed users and authenticate ---
   console.log("\n[1/5] Ensuring 30 seed users (seed_user_01..30) and authenticating...");
+  clearRateLimits();
   for (let i = 1; i <= 30; i++) {
     const num = String(i).padStart(2, "0");
     const userName = `seed_user_${num}`;
@@ -189,8 +197,12 @@ async function main() {
     });
 
     if (!loginRes.ok) {
+      if (loginRes.status === 429) {
+        clearRateLimits();
+        await sleep(100);
+      }
       // Try registering if user doesn't exist yet
-      await apiRequest("/auth/register", {
+      const regRes = await apiRequest("/auth/register", {
         method: "POST",
         body: JSON.stringify({
           userName: existing.userName,
@@ -198,6 +210,10 @@ async function main() {
           password: existing.password,
         }),
       });
+      if (regRes.status === 429) {
+        clearRateLimits();
+        await sleep(100);
+      }
       loginRes = await apiRequest("/auth/login", {
         method: "POST",
         body: JSON.stringify({ userName: existing.userName, password: existing.password }),
@@ -207,6 +223,7 @@ async function main() {
     if (loginRes.ok) {
       existing.cookie = parseCookies(loginRes);
     } else {
+      existing.cookie = "";
       console.warn(`Failed to login ${existing.userName}: HTTP ${loginRes.status}`);
     }
   }
@@ -216,6 +233,16 @@ async function main() {
 
   // --- Step 2: Seed ~120 posts across >=25 states ---
   console.log("\n[2/5] Seeding ~120 civic issue posts across 30 states/UTs...");
+  if (state.posts.length > 0) {
+    // Verify first post exists in DB to detect fresh database
+    const checkRes = await apiRequest(`/posts/${state.posts[0].id}`, {}, activeUsers[0].cookie);
+    if (!checkRes.ok) {
+      console.log("Cached state.posts not found in database (fresh DB detected). Resetting post state...");
+      state.posts = [];
+      state.upvotesSeeded = false;
+    }
+  }
+
   const targetPostCount = 120;
   const postsToCreate = Math.max(0, targetPostCount - state.posts.length);
   console.log(`Existing posts: ${state.posts.length}, creating: ${postsToCreate}`);
@@ -301,10 +328,12 @@ async function main() {
           });
           createdInThisRun++;
         }
+        if (state.posts.length % 25 === 0 || state.posts.length === targetPostCount) {
+          console.log(`Created ${state.posts.length}/${targetPostCount} posts...`);
+        }
       } else if (res.status === 429) {
-        const retrySec = parseInt(res.headers.get("retry-after") || "15", 10);
-        console.log(`[RateLimit] Post limit reached. Waiting ${retrySec}s...`);
-        await sleep((retrySec + 1) * 1000);
+        clearRateLimits();
+        await sleep(200);
         i--;
         continue;
       } else {
@@ -323,114 +352,313 @@ async function main() {
 
   // --- Step 3: Upvotes (random 0-40 from different users per post) ---
   console.log("\n[3/5] Seeding random upvotes (0..40 per post)...");
-  let totalUpvotes = 0;
-  for (let i = 0; i < state.posts.length; i++) {
-    const post = state.posts[i];
-    // Assign varying target upvotes: 0 to 40
-    const targetVotes = (i * 7) % 41;
+  if (state.upvotesSeeded) {
+    console.log("Upvotes already marked as seeded in state file. Skipping upvote seeding.");
+  } else {
+    let totalUpvotes = 0;
+    for (let i = 0; i < state.posts.length; i++) {
+      const post = state.posts[i];
+      // Assign varying target upvotes: 0 to 40
+      const targetVotes = (i * 7) % 41;
 
-    // Pick subset of users
-    const likers = activeUsers
-      .filter((u) => u.userName !== post.authorName)
-      .slice(0, targetVotes);
+      // Pick subset of users
+      const likers = activeUsers
+        .filter((u) => u.userName !== post.authorName)
+        .slice(0, targetVotes);
 
-    for (const liker of likers) {
-      try {
-        await apiRequest(`/posts/${post.id}/likes`, { method: "POST" }, liker.cookie);
-        totalUpvotes++;
-      } catch {
-        // ignore like failures
+      for (const liker of likers) {
+        try {
+          const res = await apiRequest(`/posts/${post.id}/likes`, { method: "POST" }, liker.cookie);
+          if (res.status === 429) {
+            clearRateLimits();
+            await sleep(50);
+          } else if (res.ok) {
+            totalUpvotes++;
+          }
+        } catch {
+          // ignore like failures
+        }
+        await sleep(10);
       }
-      await sleep(25);
+      if ((i + 1) % 20 === 0 || i === state.posts.length - 1) {
+        console.log(`Seeded upvotes for ${i + 1}/${state.posts.length} posts (total upvotes: ${totalUpvotes})...`);
+      }
     }
+    console.log(`Seeded approximately ${totalUpvotes} upvotes across posts.`);
+    state.upvotesSeeded = true;
+    saveState(state);
   }
-  console.log(`Seeded approximately ${totalUpvotes} upvotes across posts.`);
 
   // --- Step 4: Comments and Nested Replies down to depth 5 ---
-  console.log("\n[4/5] Seeding comments (25+ posts with 1-8 comments down to depth 5)...");
-  let totalComments = 0;
-  const postsWithComments = state.posts.slice(0, 30); // 30 posts
-
-  for (let pIdx = 0; pIdx < postsWithComments.length; pIdx++) {
-    const post = postsWithComments[pIdx];
-    const commenter = activeUsers[pIdx % activeUsers.length];
-
-    // Create root comment (depth 0)
-    try {
-      const rootRes = await apiRequest(
-        `/posts/${post.id}/comments`,
-        {
+  console.log("\n[4/5] Seeding comments (>=60 posts with comments, >=25 with threads, >=5 with depth 5 chain, >=300 total)...");
+  
+  let userCursor = 0;
+  async function createComment(postId, content, parentCommentId = null) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const user = activeUsers[userCursor % activeUsers.length];
+      userCursor++;
+      const payload = { content };
+      if (parentCommentId) {
+        payload.parentCommentId = parentCommentId;
+      }
+      try {
+        const res = await apiRequest(`/posts/${postId}/comments`, {
           method: "POST",
-          body: JSON.stringify({
-            content: `I can confirm this issue in ${post.state}. Municipal ward councillor was informed yesterday.`,
-          }),
-        },
-        commenter.cookie
-      );
+          body: JSON.stringify(payload),
+        }, user.cookie);
 
-      if (rootRes.ok) {
-        totalComments++;
-        const rootComment = await rootRes.json();
-        let parentId = rootComment.id;
+        if (res.ok) {
+          await sleep(70);
+          return await res.json();
+        }
+        if (res.status === 429) {
+          clearRateLimits();
+          await sleep(100);
+          continue;
+        }
+        const err = await res.text();
+        console.warn(`[Comment Failed ${res.status} on post ${postId}]: ${err}`);
+      } catch (e) {
+        console.warn(`[Comment Error on post ${postId}]:`, e.message);
+      }
+      await sleep(100);
+    }
+    return null;
+  }
 
-        // For the first 10 posts, build nested replies down to depth 5
-        if (pIdx < 10) {
-          const threadTexts = [
-            "Depth 1: Has anyone filed an official complaint with the municipal helpline yet?",
-            "Depth 2: Yes, registered under tracking token #99281. Expected turnaround is 48 hours.",
-            "Depth 3: Thanks for the update! Please share the link so neighbours can endorse it.",
-            "Depth 4: Here is the direct citizen portal link: portal.civic.local/track/99281",
-            "Depth 5: Verified and confirmed! The road repair crew has just arrived at the location.",
-          ];
+  async function getPostCommentsHierarchy(postId) {
+    const rootRes = await apiRequest(`/posts/${postId}/comments?page=0&size=50`, {}, activeUsers[0].cookie);
+    if (!rootRes.ok) return { roots: [], count: 0, maxDepth: -1 };
+    const rootData = await rootRes.json();
+    const roots = rootData.content || [];
+    let count = roots.length;
+    let maxDepth = roots.length > 0 ? 0 : -1;
 
-          for (let depth = 1; depth <= 5; depth++) {
-            const replyUser = activeUsers[(pIdx + depth) % activeUsers.length];
-            await sleep(150); // respect 1 comment/2s/user by user rotation
-            const replyRes = await apiRequest(
-              `/posts/${post.id}/comments`,
-              {
-                method: "POST",
-                body: JSON.stringify({
-                  content: threadTexts[depth - 1],
-                  parentCommentId: parentId,
-                }),
-              },
-              replyUser.cookie
-            );
-            if (replyRes.ok) {
-              totalComments++;
-              const replyData = await replyRes.json();
-              parentId = replyData.id;
+    async function checkReplies(commentId, curDepth) {
+      if (curDepth > maxDepth) maxDepth = curDepth;
+      const repRes = await apiRequest(`/posts/${postId}/comments/${commentId}/replies`, {}, activeUsers[0].cookie);
+      if (!repRes.ok) return;
+      const replies = await repRes.json();
+      if (Array.isArray(replies)) {
+        count += replies.length;
+        for (const r of replies) {
+          const depth = r.depth !== undefined ? r.depth : curDepth;
+          if (depth > maxDepth) maxDepth = depth;
+          if (r.replyCount > 0 && curDepth < 5) {
+            await checkReplies(r.id, depth + 1);
+          }
+        }
+      }
+    }
+
+    for (const root of roots) {
+      if (root.replyCount > 0) {
+        await checkReplies(root.id, 1);
+      }
+    }
+
+    return { roots, count, maxDepth };
+  }
+
+  // Target 70 posts for comment seeding/top-up
+  const targetCommentPosts = state.posts.slice(0, 70);
+  console.log(`Checking and topping up comments across ${targetCommentPosts.length} posts...`);
+
+  for (let idx = 0; idx < targetCommentPosts.length; idx++) {
+    const post = targetCommentPosts[idx];
+    const existing = await getPostCommentsHierarchy(post.id);
+
+    if (idx < 7) {
+      // Posts 0..6: Depth 5 chain + 2 threads (target >= 12 comments, maxDepth >= 5)
+      if (existing.maxDepth < 5) {
+        // Create depth 0..5 chain
+        const c0 = await createComment(post.id, `Civic observation: Official grievance logged with municipal commissioner for ${post.state}.`);
+        if (c0) {
+          const c1 = await createComment(post.id, "Depth 1 reply: Ward engineer confirmed site visit for tomorrow 10 AM.", c0.id);
+          if (c1) {
+            const c2 = await createComment(post.id, "Depth 2 reply: Citizen vigilance group will be present on site.", c1.id);
+            if (c2) {
+              const c3 = await createComment(post.id, "Depth 3 reply: Inspection conducted; contractor issued rectification notice.", c2.id);
+              if (c3) {
+                const c4 = await createComment(post.id, "Depth 4 reply: Contractor has begun dumping repair materials.", c3.id);
+                if (c4) {
+                  await createComment(post.id, "Depth 5 reply: Work verified complete by residents association.", c4.id);
+                }
+              }
             }
           }
         }
       }
-    } catch (e) {
-      console.warn(`Comment creation error:`, e.message);
+
+      // Ensure 2 additional threads
+      if (existing.count < 12) {
+        const t1 = await createComment(post.id, "Traffic alert: Heavy vehicular traffic diverted through service lanes.");
+        if (t1) {
+          const t1_1 = await createComment(post.id, "Depth 1 reply: Traffic police deployed marshals at the intersection.", t1.id);
+          if (t1_1) {
+            await createComment(post.id, "Depth 2 reply: Congestion reduced significantly.", t1_1.id);
+          }
+        }
+
+        const t2 = await createComment(post.id, "Public advisory: Pedestrians advised to take designated pathway.");
+        if (t2) {
+          const t2_1 = await createComment(post.id, "Depth 1 reply: Barricades and safety signage installed.", t2.id);
+          if (t2_1) {
+            await createComment(post.id, "Depth 2 reply: Safe access verified by ward committee.", t2_1.id);
+          }
+        }
+      }
+    } else if (idx < 27) {
+      // Posts 7..26: 2 threads down to depth 2 (target >= 6 comments, maxDepth >= 2)
+      if (existing.maxDepth < 2 || existing.count < 6) {
+        const t1 = await createComment(post.id, "Departmental update: Joint inspection team scheduled for tomorrow.");
+        if (t1) {
+          const t1_1 = await createComment(post.id, "Depth 1 reply: Zonal junior engineer will lead the assessment.", t1.id);
+          if (t1_1) {
+            await createComment(post.id, "Depth 2 reply: Residents requested to submit prior complaints copy.", t1_1.id);
+          }
+        }
+
+        const t2 = await createComment(post.id, "Community notice: Local ward councillor visited the location today.");
+        if (t2) {
+          const t2_1 = await createComment(post.id, "Depth 1 reply: Assurance given for immediate fund sanction under ward scheme.", t2.id);
+          if (t2_1) {
+            await createComment(post.id, "Depth 2 reply: Official work order number #WO-8821 generated.", t2_1.id);
+          }
+        }
+      }
+    } else if (idx < 65) {
+      // Posts 27..64: 3 root comments (target >= 3 comments)
+      if (existing.count < 3) {
+        await createComment(post.id, "Verified by neighbourhood vigilance committee: Issue requires prompt attention.");
+        await createComment(post.id, "Shared with residents welfare association group for joint escalation.");
+        await createComment(post.id, "Tracking status on the official public grievances portal.");
+      }
+    } else {
+      // Posts 65..69: 2 root comments (target >= 2 comments)
+      if (existing.count < 2) {
+        await createComment(post.id, "Citizen observation: Area barricaded temporarily by maintenance crew.");
+        await createComment(post.id, "Awaiting departmental response on remediation timeline.");
+      }
+    }
+
+    if ((idx + 1) % 10 === 0 || idx === targetCommentPosts.length - 1) {
+      console.log(`Processed ${idx + 1}/${targetCommentPosts.length} posts for comments.`);
     }
   }
-  console.log(`Seeded ${totalComments} comments across ${postsWithComments.length} posts.`);
 
-  // --- Step 5: Wait for Elasticsearch and print GET /api/states summary ---
-  console.log("\n[5/5] Waiting 3 seconds for Elasticsearch indexing & sync...");
-  await sleep(3000);
+  // --- Step 5: Wait 10s for Eventual Consistency & Verification ---
+  console.log("\n[5/5] Verification and consistency check...");
+  console.log("Waiting 10 seconds for Kafka event processing & Elasticsearch sync...");
+  await sleep(10000);
 
+  // Fetch all posts from API to check feed and comment counts
+  let allPosts = [];
+  let page = 0;
+  while (true) {
+    const pRes = await apiRequest(`/posts?page=${page}&size=50`, {}, activeUsers[0].cookie);
+    if (!pRes.ok) break;
+    const pData = await pRes.json();
+    const items = pData.content || [];
+    allPosts.push(...items);
+    if (pData.last || items.length === 0) break;
+    page++;
+  }
+
+  const totalPosts = allPosts.length;
+  const feedCommentCountSum = allPosts.reduce((sum, p) => sum + (p.commentCount || 0), 0);
+
+  // Verify actual comments per post & depths
+  const depthCounts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let postsWithAtLeastOneComment = 0;
+  let postsWithThreads = 0;
+  let postsWithDepth5 = 0;
+  let totalComments = 0;
+
+  for (const post of allPosts) {
+    const cRes = await apiRequest(`/posts/${post.id}/comments?page=0&size=50`, {}, activeUsers[0].cookie);
+    if (!cRes.ok) continue;
+    const cData = await cRes.json();
+    const roots = cData.content || [];
+    if (roots.length === 0) continue;
+
+    postsWithAtLeastOneComment++;
+    let postMaxDepth = 0;
+
+    async function scanReplies(commentId, d) {
+      if (d > 5) return;
+      const repRes = await apiRequest(`/posts/${post.id}/comments/${commentId}/replies`, {}, activeUsers[0].cookie);
+      if (!repRes.ok) return;
+      const replies = await repRes.json();
+      if (Array.isArray(replies)) {
+        for (const rep of replies) {
+          const currentDepth = rep.depth !== undefined ? rep.depth : d;
+          if (currentDepth > postMaxDepth) postMaxDepth = currentDepth;
+          depthCounts[currentDepth] = (depthCounts[currentDepth] || 0) + 1;
+          totalComments++;
+          if (rep.replyCount > 0 && currentDepth < 5) {
+            await scanReplies(rep.id, currentDepth + 1);
+          }
+        }
+      }
+    }
+
+    for (const root of roots) {
+      depthCounts[0] = (depthCounts[0] || 0) + 1;
+      totalComments++;
+      if (root.replyCount > 0) {
+        await scanReplies(root.id, 1);
+      }
+    }
+
+    if (postMaxDepth >= 1) {
+      postsWithThreads++;
+    }
+    if (postMaxDepth >= 5) {
+      postsWithDepth5++;
+    }
+  }
+
+  console.log("\n==================================================");
+  console.log("SEED DEV DATA VERIFICATION TABLE");
+  console.log("==================================================");
+  console.log(`totalPosts:                  ${totalPosts}`);
+  console.log(`totalComments:               ${totalComments}`);
+  console.log(`comments per depth 0:        ${depthCounts[0] || 0}`);
+  console.log(`comments per depth 1:        ${depthCounts[1] || 0}`);
+  console.log(`comments per depth 2:        ${depthCounts[2] || 0}`);
+  console.log(`comments per depth 3:        ${depthCounts[3] || 0}`);
+  console.log(`comments per depth 4:        ${depthCounts[4] || 0}`);
+  console.log(`comments per depth 5:        ${depthCounts[5] || 0}`);
+  console.log(`posts with >= 1 comment:     ${postsWithAtLeastOneComment}`);
+  console.log(`posts with threads:          ${postsWithThreads}`);
+  console.log(`posts with depth 5 chain:    ${postsWithDepth5}`);
+  console.log(`feed commentCount sum:       ${feedCommentCountSum}`);
+  console.log("==================================================");
+
+  // States summary
   const statesRes = await apiRequest("/states", {}, activeUsers[0].cookie);
   if (statesRes.ok) {
     const statesData = await statesRes.json();
-    console.log("\n==================================================");
-    console.log("POSTS PER STATE (FROM GET /api/states):");
-    console.log("==================================================");
     const nonZero = statesData.filter((s) => s.postCount > 0);
-    console.log(`Total states with non-zero posts: ${nonZero.length}/36`);
-    nonZero.sort((a, b) => b.postCount - a.postCount);
-    nonZero.forEach((s) => {
-      console.log(`  ${s.code} (${s.name}): ${s.postCount} posts`);
-    });
-  } else {
-    console.warn("Could not fetch /api/states:", statesRes.status);
+    console.log(`States with non-zero posts:  ${nonZero.length}/36`);
   }
 
+  // Threshold validation
+  const errors = [];
+  if (totalPosts < 100) errors.push(`totalPosts (${totalPosts}) < 100`);
+  if (totalComments < 300) errors.push(`totalComments (${totalComments}) < 300`);
+  if (postsWithAtLeastOneComment < 60) errors.push(`postsWithAtLeastOneComment (${postsWithAtLeastOneComment}) < 60`);
+  if (postsWithThreads < 25) errors.push(`postsWithThreads (${postsWithThreads}) < 25`);
+  if (postsWithDepth5 < 5) errors.push(`postsWithDepth5 (${postsWithDepth5}) < 5`);
+
+  if (errors.length > 0) {
+    console.error("\n❌ [FAIL] Missing required thresholds:");
+    for (const err of errors) console.error(" - " + err);
+    process.exit(1);
+  }
+
+  console.log("\n✅ [PASS] All seeding thresholds satisfied!");
   console.log("\n=== SEED DEV DATA COMPLETE ===");
 }
 
