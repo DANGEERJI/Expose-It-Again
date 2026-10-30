@@ -42,7 +42,7 @@ export function ExploreNearView({
   } = useGeolocation();
 
   // Fetch posts near place only when a pin is placed
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["posts", "near", pin?.lat, pin?.lon, radiusKm],
     queryFn: async () => {
       if (!pin) return null;
@@ -60,7 +60,7 @@ export function ExploreNearView({
     enabled: !!pin,
   });
 
-  const posts = data?.content || [];
+  const posts = useMemo(() => data?.content || [], [data?.content]);
 
   const markers: MapMarkerItem[] = useMemo(() => {
     return posts.map((p) => ({

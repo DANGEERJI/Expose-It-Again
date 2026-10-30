@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ExploreNearView } from "./ExploreNearView";
 import { ExploreStateView } from "./ExploreStateView";
 import api from "@/lib/axios";
+import type { AxiosResponse } from "axios";
+import type { MapMarkerItem } from "@/components/map/leaflet";
 
 // Mock next/navigation
 const mockPush = vi.fn();
@@ -18,14 +20,17 @@ vi.mock("next/navigation", () => ({
 
 // Mock next/dynamic to render synchronously in tests
 vi.mock("next/dynamic", () => ({
-  default: (fn: any) => {
-    return function DynamicMock(props: any) {
+  default: () => {
+    return function DynamicMock(props: {
+      onSelect?: (code: string) => void;
+      selectedCode?: string | null;
+    }) {
       if (props.onSelect) {
         return (
           <div data-testid="mock-india-map">
             <button
               type="button"
-              onClick={() => props.onSelect("IN-PB")}
+              onClick={() => props.onSelect?.("IN-PB")}
               data-testid="select-punjab-map"
             >
               Select Punjab
@@ -34,18 +39,28 @@ vi.mock("next/dynamic", () => ({
           </div>
         );
       }
-      return <div data-testid="dynamic-component" {...props} />;
+      return <div data-testid="dynamic-component" />;
     };
   },
 }));
 
 // Mock leaflet LocationPicker
 vi.mock("@/components/map/leaflet", () => ({
-  LocationPicker: ({ value, onChange, radiusKm, markers }: any) => (
+  LocationPicker: ({
+    value,
+    onChange,
+    radiusKm,
+    markers,
+  }: {
+    value?: { lat: number; lon: number } | null;
+    onChange?: (c: { lat: number; lon: number }) => void;
+    radiusKm?: number;
+    markers?: MapMarkerItem[];
+  }) => (
     <div data-testid="mock-location-picker">
       <button
         type="button"
-        onClick={() => onChange({ lat: 30.7333, lon: 76.7794 })}
+        onClick={() => onChange?.({ lat: 30.7333, lon: 76.7794 })}
         data-testid="drop-pin-btn"
       >
         Drop Pin
@@ -63,11 +78,17 @@ vi.mock("@/components/map/leaflet", () => ({
 
 // Mock IndiaMap
 vi.mock("@/components/map/IndiaMap", () => ({
-  IndiaMap: ({ selectedCode, onSelect }: any) => (
+  IndiaMap: ({
+    selectedCode,
+    onSelect,
+  }: {
+    selectedCode?: string | null;
+    onSelect?: (code: string) => void;
+  }) => (
     <div data-testid="mock-india-map">
       <button
         type="button"
-        onClick={() => onSelect("IN-PB")}
+        onClick={() => onSelect?.("IN-PB")}
         data-testid="select-punjab-map"
       >
         Select Punjab
@@ -139,7 +160,7 @@ describe("ExploreNearView", () => {
         last: true,
       },
     };
-    vi.spyOn(api, "get").mockResolvedValueOnce(mockPosts as any);
+    vi.spyOn(api, "get").mockResolvedValueOnce(mockPosts as unknown as AxiosResponse);
 
     renderWithClient(<ExploreNearView />);
 

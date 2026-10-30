@@ -5,7 +5,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import UserProfilePage from "./page";
 import api from "@/lib/axios";
-import { AxiosError } from "axios";
+import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 
 // Mock router and params
 const mockPush = vi.fn();
@@ -83,9 +83,9 @@ describe("UserProfilePage (P6-04)", () => {
 
     vi.spyOn(api, "get").mockImplementation((url: string) => {
       if (url.includes("/posts")) {
-        return Promise.resolve(mockPosts as any);
+        return Promise.resolve(mockPosts as unknown as AxiosResponse);
       }
-      return Promise.resolve(mockProfile as any);
+      return Promise.resolve(mockProfile as unknown as AxiosResponse);
     });
 
     renderWithClient(<UserProfilePage />);
@@ -128,8 +128,8 @@ describe("UserProfilePage (P6-04)", () => {
     };
 
     vi.spyOn(api, "get").mockImplementation((url: string) => {
-      if (url.includes("/posts")) return Promise.resolve(mockPosts as any);
-      return Promise.resolve(mockProfile as any);
+      if (url.includes("/posts")) return Promise.resolve(mockPosts as unknown as AxiosResponse);
+      return Promise.resolve(mockProfile as unknown as AxiosResponse);
     });
 
     renderWithClient(<UserProfilePage />);
@@ -163,10 +163,10 @@ describe("UserProfilePage (P6-04)", () => {
     };
 
     vi.spyOn(api, "get").mockImplementation((url: string) => {
-      if (url.includes("/posts")) return Promise.resolve(mockPosts as any);
-      return Promise.resolve(mockProfile as any);
+      if (url.includes("/posts")) return Promise.resolve(mockPosts as unknown as AxiosResponse);
+      return Promise.resolve(mockProfile as unknown as AxiosResponse);
     });
-    vi.spyOn(api, "post").mockResolvedValueOnce({ data: {} } as any);
+    vi.spyOn(api, "post").mockResolvedValueOnce({ data: {} } as unknown as AxiosResponse);
 
     renderWithClient(<UserProfilePage />);
 
@@ -187,8 +187,11 @@ describe("UserProfilePage (P6-04)", () => {
     const axiosError = new AxiosError("Not Found");
     axiosError.response = {
       status: 404,
+      statusText: "Not Found",
+      headers: {},
+      config: {} as unknown as InternalAxiosRequestConfig,
       data: { message: "User not found: ghost_user" },
-    } as any;
+    };
 
     vi.spyOn(api, "get").mockRejectedValue(axiosError);
 

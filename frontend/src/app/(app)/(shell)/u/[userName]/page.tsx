@@ -19,7 +19,6 @@ import {
   LogOut,
   UserX,
   Loader2,
-  PlusCircle,
 } from "lucide-react";
 
 export default function UserProfilePage() {

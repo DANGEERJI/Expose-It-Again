@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import dynamic from "next/dynamic";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -48,13 +48,14 @@ export function FilterSheet({
   const [isMapDialogOpen, setIsMapDialogOpen] = useState(false);
   const { error: geoError, loading: isLocating, requestLocation } = useGeolocation();
 
-  // Re-sync draft whenever sheet opens or external filters change
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
       setDraft({ ...filters });
       setPrevFilters(filters);
     }
-  }, [open, filters]);
+  }
 
   // Sync draft during render when external filters change
   if (prevFilters !== filters) {

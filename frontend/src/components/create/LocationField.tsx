@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { LocationPicker } from "@/components/map/leaflet";
 import { useGeolocation } from "@/lib/hooks/useGeolocation";
 import { findStateByPoint } from "@/lib/geo/geojson";
@@ -25,6 +25,7 @@ export function LocationField({
   const [resolvedState, setResolvedState] = useState<{ code: string; name: string } | null>(null);
   const [isOutsideIndia, setIsOutsideIndia] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
+  const [prevValue, setPrevValue] = useState(value);
 
   const {
     requestLocation,
@@ -33,12 +34,22 @@ export function LocationField({
     status: geoStatus,
   } = useGeolocation();
 
-  // Resolve state whenever value changes
-  const resolveLocation = useCallback(
-    async (coords: { lat: number; lon: number }) => {
-      setIsResolving(true);
-      try {
-        const state = await findStateByPoint(coords.lat, coords.lon);
+  // Reset state during render if value becomes null
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (!value) {
+      setResolvedState(null);
+      setIsOutsideIndia(false);
+      onStateResolved?.(null, false);
+    }
+  }
+
+  useEffect(() => {
+    if (!value) return;
+    let active = true;
+    findStateByPoint(value.lat, value.lon)
+      .then((state) => {
+        if (!active) return;
         if (state) {
           setResolvedState(state);
           setIsOutsideIndia(false);
@@ -48,24 +59,18 @@ export function LocationField({
           setIsOutsideIndia(true);
           onStateResolved?.(null, true);
         }
-      } catch (err) {
+      })
+      .catch((err) => {
+        if (!active) return;
         console.error("Failed to resolve state for coordinates:", err);
-      } finally {
-        setIsResolving(false);
-      }
-    },
-    [onStateResolved]
-  );
-
-  useEffect(() => {
-    if (value) {
-      resolveLocation(value);
-    } else {
-      setResolvedState(null);
-      setIsOutsideIndia(false);
-      onStateResolved?.(null, false);
-    }
-  }, [value, resolveLocation, onStateResolved]);
+      })
+      .finally(() => {
+        if (active) setIsResolving(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [value, onStateResolved]);
 
   const handleMapChange = (coords: { lat: number; lon: number }) => {
     if (disabled) return;

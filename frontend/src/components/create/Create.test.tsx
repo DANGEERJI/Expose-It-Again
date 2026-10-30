@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -7,7 +7,7 @@ import { CategoryPicker } from "./CategoryPicker";
 import { LocationField } from "./LocationField";
 import { PostForm } from "./PostForm";
 import api from "@/lib/axios";
-import { AxiosError } from "axios";
+import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 
 // Mock next/navigation
 const mockPush = vi.fn();
@@ -19,7 +19,13 @@ vi.mock("next/navigation", () => ({
 
 // Mock leaflet LocationPicker
 vi.mock("@/components/map/leaflet", () => ({
-  LocationPicker: ({ value, onChange }: { value: any; onChange: any }) => (
+  LocationPicker: ({
+    value,
+    onChange,
+  }: {
+    value: { lat: number; lon: number } | null;
+    onChange: (coords: { lat: number; lon: number }) => void;
+  }) => (
     <div data-testid="mock-location-picker">
       <button
         type="button"
@@ -46,7 +52,7 @@ vi.mock("@/components/map/leaflet", () => ({
 
 // Mock geojson findStateByPoint
 vi.mock("@/lib/geo/geojson", () => ({
-  findStateByPoint: vi.fn(async (lat: number, lon: number) => {
+  findStateByPoint: vi.fn(async (lat: number) => {
     if (lat > 50) return null; // Outside India
     if (lat >= 30 && lat <= 32) return { code: "IN-PB", name: "Punjab" };
     return { code: "IN-DL", name: "Delhi" };
@@ -221,7 +227,7 @@ describe("PostForm", () => {
         stateName: "Punjab",
       },
     };
-    vi.spyOn(api, "post").mockResolvedValueOnce(mockPostResponse as any);
+    vi.spyOn(api, "post").mockResolvedValueOnce(mockPostResponse as unknown as AxiosResponse);
 
     renderWithClient(<PostForm />);
 
@@ -250,8 +256,11 @@ describe("PostForm", () => {
     const axiosError = new AxiosError("Too Many Requests");
     axiosError.response = {
       status: 429,
+      statusText: "Too Many Requests",
+      headers: {},
+      config: {} as unknown as InternalAxiosRequestConfig,
       data: { message: "Rate limit exceeded" },
-    } as any;
+    };
     vi.spyOn(api, "post").mockRejectedValueOnce(axiosError);
 
     renderWithClient(<PostForm />);

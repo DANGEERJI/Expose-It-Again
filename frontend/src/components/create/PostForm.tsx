@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
@@ -49,10 +49,9 @@ export function PostForm() {
     register,
     handleSubmit,
     control,
-    watch,
     setValue,
     setError,
-    formState: { errors, isSubmitting, isDirty, isValid },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<PostFormData>({
     resolver: zodResolver(postSchema),
     mode: "onChange",
@@ -65,11 +64,10 @@ export function PostForm() {
     },
   });
 
-  const titleValue = watch("title") || "";
-  const descValue = watch("description") || "";
-  const latValue = watch("latitude");
-  const lonValue = watch("longitude");
-  const categoriesValue = (watch("categories") || []) as PostCategory[];
+  const titleValue = useWatch({ control, name: "title" }) || "";
+  const descValue = useWatch({ control, name: "description" }) || "";
+  const latValue = useWatch({ control, name: "latitude" });
+  const lonValue = useWatch({ control, name: "longitude" });
 
   const hasLocation = latValue !== undefined && lonValue !== undefined;
 
