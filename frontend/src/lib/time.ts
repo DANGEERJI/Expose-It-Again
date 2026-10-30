@@ -49,3 +49,14 @@ export function formatDateTime(input: string | Date | number | null | undefined)
   }).format(date);
 }
 
+export function formatMonthYear(input: string | Date | number | null | undefined): string {
+  if (!input) return "";
+  const date = typeof input === "object" ? input : new Date(input);
+  if (isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
