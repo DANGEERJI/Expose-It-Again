@@ -1,23 +1,25 @@
-"use client";
-
 import React from "react";
-import { useRouter } from "next/navigation";
-import { PlusCircle } from "lucide-react";
-import { EmptyState } from "@/components/ui/EmptyState";
+import type { Metadata } from "next";
+import { PostForm } from "@/components/create/PostForm";
+
+export const metadata: Metadata = {
+  title: "Report an issue · ExposeIt",
+  description: "Report a civic grievance or civic infrastructure issue to local authorities.",
+};
 
 export default function CreatePage() {
-  const router = useRouter();
-
   return (
-    <div className="py-12 flex justify-center">
-      <EmptyState
-        icon={PlusCircle}
-        title="This page is being built"
-        description="Issue creation is coming in Phase 6."
-        actionLabel="Home"
-        onAction={() => router.push("/dashboard")}
-      />
+    <div className="w-full max-w-[40rem] mx-auto px-4 py-6 md:py-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight text-fg">
+          Report an issue
+        </h1>
+        <p className="text-sm text-fg-muted mt-1">
+          Share details of infrastructure, sanitation, or civic concerns in your area.
+        </p>
+      </div>
+
+      <PostForm />
     </div>
   );
 }
-

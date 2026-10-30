@@ -1,4 +1,4 @@
-import type { ExtendedFeature, ExtendedFeatureCollection } from "d3-geo";
+import { geoContains, type ExtendedFeature, type ExtendedFeatureCollection } from "d3-geo";
 import { isValidStateCode } from "./states";
 
 export interface StateFeature extends ExtendedFeature {
@@ -43,7 +43,6 @@ export function loadIndiaGeoJSON(): Promise<StateFeatureCollection> {
         });
       }
 
-
       cachedData = data;
       return data;
     })
@@ -56,10 +55,24 @@ export function loadIndiaGeoJSON(): Promise<StateFeatureCollection> {
 }
 
 /**
+ * Finds the state feature for a given latitude and longitude point.
+ * Note: geoContains expects [longitude, latitude].
+ * Returns the matching state properties { code, name } or null if point is outside India.
+ */
+export async function findStateByPoint(
+  lat: number,
+  lon: number
+): Promise<{ code: string; name: string } | null> {
+  const geojson = await loadIndiaGeoJSON();
+  const point: [number, number] = [lon, lat];
+  const feature = geojson.features.find((f) => geoContains(f, point));
+  return feature ? feature.properties : null;
+}
+
+/**
  * Clears the in-memory cache (primarily for tests).
  */
 export function clearGeoJSONCache(): void {
   cachedPromise = null;
   cachedData = null;
 }
-
