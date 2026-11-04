@@ -74,7 +74,7 @@ export function CommentItem({
       data-depth={depth}
       className={cn(
         "group/comment relative py-3 transition-colors",
-        !isRoot && "pt-2 pb-2"
+        isRoot ? "border-b border-line" : "pt-2 pb-2"
       )}
     >
       <div className="flex items-start gap-2.5">
@@ -112,12 +112,12 @@ export function CommentItem({
             {comment.content}
           </div>
 
-          {/* Comment Actions */}
-          <div className="mt-2 flex items-center gap-3 text-xs text-fg-subtle">
+          {/* Comment Actions (muted row style) */}
+          <div className="mt-2 -ml-2 flex items-center gap-1 text-xs text-fg-subtle">
             <button
               type="button"
               onClick={() => setShowReplyComposer((prev) => !prev)}
-              className="inline-flex items-center gap-1 font-medium hover:text-fg transition-colors cursor-pointer select-none"
+              className="h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs text-fg-subtle hover:text-fg hover:bg-surface-2 transition-colors cursor-pointer select-none"
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>Reply</span>
@@ -127,7 +127,7 @@ export function CommentItem({
               <button
                 type="button"
                 onClick={() => setDeleteConfirmOpen(true)}
-                className="inline-flex items-center gap-1 font-medium hover:text-danger transition-colors cursor-pointer select-none"
+                className="h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs text-fg-subtle hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer select-none"
                 aria-label="Delete comment"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -139,7 +139,7 @@ export function CommentItem({
               <button
                 type="button"
                 onClick={() => setIsExpanded((prev) => !prev)}
-                className="inline-flex items-center gap-1 font-medium text-accent hover:underline transition-colors cursor-pointer select-none ml-auto"
+                className="h-8 px-2.5 rounded-full inline-flex items-center gap-1 text-xs font-medium text-accent hover:bg-accent-soft transition-colors cursor-pointer select-none ml-auto"
               >
                 {isExpanded ? (
                   <>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PostCard } from "@/components/feed/PostCard";
+import { PostCardSkeleton } from "@/components/feed/PostCardSkeleton";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { formatMonthYear } from "@/lib/time";
 import api from "@/lib/axios";
@@ -200,9 +201,9 @@ export default function UserProfilePage() {
         </div>
 
         {isPostsLoading ? (
-          <div className="flex flex-col gap-4">
-            <Skeleton className="h-36 w-full rounded-[--radius-card]" />
-            <Skeleton className="h-36 w-full rounded-[--radius-card]" />
+          <div>
+            <PostCardSkeleton />
+            <PostCardSkeleton />
           </div>
         ) : allPosts.length === 0 ? (
           <EmptyState
@@ -217,14 +218,14 @@ export default function UserProfilePage() {
             onAction={isOwnProfile ? () => router.push("/create") : undefined}
           />
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col border-t border-line">
             {allPosts.map((post) => (
               <PostCard key={post.id} post={post} />
             ))}
 
             {/* Load more button */}
             {hasNextPage && (
-              <div className="pt-2 flex justify-center">
+              <div className="py-4 flex justify-center border-b border-line">
                 <Button
                   type="button"
                   variant="secondary"

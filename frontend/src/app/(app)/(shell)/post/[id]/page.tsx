@@ -270,7 +270,7 @@ export default function PostDetailPage() {
             </div>
 
             {/* Title */}
-            <h1 className="text-2xl sm:text-3xl font-bold text-fg tracking-tight break-words">
+            <h1 className="text-2xl font-semibold text-fg tracking-tight break-words">
               {post.title}
             </h1>
 
@@ -294,7 +294,7 @@ export default function PostDetailPage() {
             )}
 
             {/* Description: full, whitespace-pre-wrap, [overflow-wrap:anywhere], no auto-linking */}
-            <div className="text-fg-muted text-base sm:text-lg leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] pt-2">
+            <div className="text-fg-muted text-[15px] sm:text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] pt-2">
               {post.description}
             </div>
 
@@ -304,7 +304,7 @@ export default function PostDetailPage() {
             </div>
 
             {/* Action Bar */}
-            <div className="flex items-center gap-3 pt-4 pb-2 border-y border-line/60">
+            <div className="flex items-center gap-3 pt-3 pb-3 border-y border-line">
               <UpvoteButton
                 postId={post.id}
                 likes={post.likes}
@@ -315,10 +315,10 @@ export default function PostDetailPage() {
                 type="button"
                 onClick={handleScrollToComments}
                 aria-label={`${post.commentCount ?? 0} comments`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[--radius-control] text-xs font-medium text-fg-muted hover:text-fg bg-surface-2 hover:bg-surface-3 transition-colors cursor-pointer select-none"
+                className="inline-flex items-center gap-1.5 h-9 min-w-9 px-3 rounded-full text-xs text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors cursor-pointer select-none tabular-nums"
               >
-                <MessageSquare className="w-3.5 h-3.5" />
-                <span>{post.commentCount ?? 0} Comments</span>
+                <MessageSquare className="w-[18px] h-[18px]" />
+                <span>{post.commentCount ?? 0}</span>
               </button>
 
               <ShareButton postId={post.id} title={post.title} />

@@ -221,19 +221,21 @@ export function ExploreNearView({
                 <span className="text-xs text-fg-muted">Within {radiusKm} km</span>
               </div>
 
-              {posts.map((post) => (
-                <div
-                  key={post.id}
-                  onMouseEnter={() => setHighlightedMarkerId(post.id)}
-                  onMouseLeave={() => setHighlightedMarkerId(null)}
-                  className={cn(
-                    "rounded-[--radius-card] transition-all",
-                    highlightedMarkerId === post.id && "ring-2 ring-accent"
-                  )}
-                >
-                  <PostCard post={post} />
-                </div>
-              ))}
+              <div className="flex flex-col border border-line rounded-[--radius-card] overflow-hidden bg-surface">
+                {posts.map((post) => (
+                  <div
+                    key={post.id}
+                    onMouseEnter={() => setHighlightedMarkerId(post.id)}
+                    onMouseLeave={() => setHighlightedMarkerId(null)}
+                  >
+                    <PostCard
+                      post={post}
+                      variant="compact"
+                      isHighlighted={highlightedMarkerId === post.id}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
