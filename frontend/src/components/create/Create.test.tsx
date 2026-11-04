@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -185,11 +185,11 @@ describe("PostForm", () => {
 
     // Fill title
     const titleInput = screen.getByLabelText(/Title/i);
-    await user.type(titleInput, "Broken water main on Sector 17");
+    fireEvent.change(titleInput, { target: { value: "Broken water main on Sector 17" } });
 
     // Fill description
     const descInput = screen.getByLabelText(/Description/i);
-    await user.type(descInput, "Water gushing onto main arterial road causing severe flooding.");
+    fireEvent.change(descInput, { target: { value: "Water gushing onto main arterial road causing severe flooding." } });
 
     // Pick category
     const catBtn = screen.getByRole("button", { name: /Water Supply/i });
@@ -231,8 +231,8 @@ describe("PostForm", () => {
 
     renderWithClient(<PostForm />);
 
-    await user.type(screen.getByLabelText(/Title/i), "Pothole hazard");
-    await user.type(screen.getByLabelText(/Description/i), "Large crater on main road");
+    fireEvent.change(screen.getByLabelText(/Title/i), { target: { value: "Pothole hazard" } });
+    fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: "Large crater on main road" } });
     await user.click(screen.getByRole("button", { name: /Roads & Infrastructure/i }));
     await user.click(screen.getByTestId("pick-chandigarh"));
 
@@ -265,8 +265,8 @@ describe("PostForm", () => {
 
     renderWithClient(<PostForm />);
 
-    await user.type(screen.getByLabelText(/Title/i), "Pothole hazard");
-    await user.type(screen.getByLabelText(/Description/i), "Large crater on main road");
+    fireEvent.change(screen.getByLabelText(/Title/i), { target: { value: "Pothole hazard" } });
+    fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: "Large crater on main road" } });
     await user.click(screen.getByRole("button", { name: /Roads & Infrastructure/i }));
     await user.click(screen.getByTestId("pick-chandigarh"));
 
