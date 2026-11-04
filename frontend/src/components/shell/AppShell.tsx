@@ -171,9 +171,9 @@ export function AppShell({ children }: AppShellProps) {
   if (isUserLoading) {
     return (
       <div className="min-h-screen w-full bg-canvas text-fg flex flex-col">
-        <div className="flex-1 w-full max-w-[90rem] mx-auto flex justify-center">
+        <div className="flex-1 w-full flex">
           {/* Skeleton SideNav */}
-          <aside className="hidden md:flex flex-col shrink-0 sticky top-0 h-dvh md:w-[4.5rem] lg:w-[15rem] xl:w-[17rem] px-3 lg:px-4 py-5 justify-between">
+          <aside className="hidden md:flex flex-col shrink-0 sticky top-0 left-0 h-dvh md:w-[4.5rem] lg:w-[15rem] xl:w-[17rem] px-3 lg:px-4 py-5 justify-between border-r border-line">
             <div className="space-y-6">
               <Skeleton className="w-8 h-8 rounded-[8px]" />
               <div className="space-y-3 pt-4">
@@ -189,14 +189,14 @@ export function AppShell({ children }: AppShellProps) {
           </aside>
 
           {/* Skeleton Center Feed Column */}
-          <main className="w-full min-h-screen lg:w-[clamp(36rem,44vw,46rem)] shrink-0 lg:border-x lg:border-line px-4 py-6 space-y-4">
+          <main className="min-w-0 flex-1 min-h-screen px-4 py-6 space-y-4">
             <Skeleton className="w-48 h-8 rounded-[--radius-control]" />
             <Skeleton className="w-full h-24 rounded-[--radius-card]" />
             <Skeleton className="w-full h-48 rounded-[--radius-card]" />
           </main>
 
           {/* Skeleton Right Rail */}
-          <aside className="hidden xl:block w-[clamp(18rem,22vw,24rem)] shrink-0 pl-6 pr-4 py-5 space-y-4">
+          <aside className="hidden xl:block w-[clamp(18rem,22vw,24rem)] shrink-0 sticky top-0 right-0 h-dvh pl-6 pr-4 py-5 space-y-4 border-l border-line">
             <Skeleton className="w-full h-10 rounded-full" />
             <Skeleton className="w-full h-48 rounded-[--radius-card]" />
           </aside>
@@ -228,12 +228,12 @@ export function AppShell({ children }: AppShellProps) {
           </Link>
         </header>
 
-        {/* Body Container: centred 3-column group (max-w-[90rem]) */}
-        <div className="flex-1 w-full max-w-[90rem] mx-auto flex justify-center">
-          {/* SideNav (Tablet: 4.5rem icon rail, Desktop: lg:15rem, xl:17rem) */}
+        {/* Full-Bleed Body Container */}
+        <div className="flex-1 w-full flex">
+          {/* SideNav (Pinned to left edge; Tablet: 4.5rem icon rail, Desktop: lg:15rem, xl:17rem) */}
           <nav
             aria-label="Main Navigation"
-            className="hidden md:flex flex-col shrink-0 sticky top-0 h-dvh select-none md:w-[4.5rem] lg:w-[15rem] xl:w-[17rem] px-2.5 lg:px-4 py-5 justify-between"
+            className="hidden md:flex flex-col shrink-0 sticky top-0 left-0 h-dvh select-none md:w-[4.5rem] lg:w-[15rem] xl:w-[17rem] px-2.5 lg:px-4 py-5 justify-between border-r border-line"
           >
             {/* Top section: Logo & Nav items */}
             <div className="space-y-6">
@@ -359,18 +359,18 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </nav>
 
-          {/* Centre Main / Feed Column (Single column with side hairlines, clamp 36-46rem) */}
+          {/* Centre Main Area (fills space between rails, min-w-0 flex-1) */}
           <main
             id="main-content"
-            className="w-full min-h-screen lg:w-[clamp(36rem,44vw,46rem)] shrink-0 lg:border-x lg:border-line pb-24 md:pb-8"
+            className="min-w-0 flex-1 min-h-screen pb-24 md:pb-8"
           >
             {children}
           </main>
 
-          {/* Right Rail from xl (sticky, search pill, Browse by state, Categories, footer) */}
+          {/* Right Rail from xl (Pinned to right edge, sticky, search pill, Browse by state, Categories, footer) */}
           <aside
             aria-label="Explore and categories"
-            className="hidden xl:block w-[clamp(18rem,22vw,24rem)] shrink-0 sticky top-0 h-dvh overflow-y-auto pl-6 pr-4 py-5 space-y-5"
+            className="hidden xl:block w-[clamp(18rem,22vw,24rem)] shrink-0 sticky top-0 right-0 h-dvh overflow-y-auto pl-6 pr-4 py-5 space-y-5 border-l border-line"
           >
             {/* Search Pill (shared q URL param) */}
             <Suspense fallback={<div className="h-10 rounded-full bg-surface-2 border border-line" />}>

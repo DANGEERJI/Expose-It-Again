@@ -155,82 +155,84 @@ function DashboardContent() {
 
   return (
     <div className="w-full flex flex-col">
-      {/* 1. Sticky Header (SOLID): Row 1 Title+FilterBtn, Row 2 Tabs, Row 3 Search (<xl), Chips */}
-      <div className="sticky top-14 md:top-0 z-30 bg-canvas border-b border-line">
-        {/* Row 1: Page Title "Home" + Filters icon-button with count badge */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-          <h1 className="text-xl font-semibold text-fg">Home</h1>
+      {/* 1. Sticky Header (SOLID, spans full center area with content aligned to card column) */}
+      <div className="sticky top-14 md:top-0 z-30 w-full bg-canvas border-b border-line">
+        <div className="w-full max-w-[min(100%,clamp(34rem,46vw,56rem))] mx-auto px-3 sm:px-6">
+          {/* Row 1: Page Title "Home" + Filters icon-button with count badge */}
+          <div className="flex items-center justify-between py-3 border-b border-line">
+            <h1 className="text-xl font-semibold text-fg">Home</h1>
 
-          <button
-            type="button"
-            onClick={() => setIsFilterSheetOpen(true)}
-            aria-label={`Open filters${
-              activeFilterCount > 0 ? `, ${activeFilterCount} active` : ""
-            }`}
-            className={cn(
-              "relative p-2 rounded-full transition-colors shrink-0 cursor-pointer",
-              "focus-visible:outline-2 focus-visible:outline-accent",
-              activeFilterCount > 0
-                ? "bg-accent/10 text-accent font-semibold"
-                : "text-fg-muted hover:text-fg hover:bg-surface-2"
-            )}
+            <button
+              type="button"
+              onClick={() => setIsFilterSheetOpen(true)}
+              aria-label={`Open filters${
+                activeFilterCount > 0 ? `, ${activeFilterCount} active` : ""
+              }`}
+              className={cn(
+                "relative p-2 rounded-full transition-colors shrink-0 cursor-pointer",
+                "focus-visible:outline-2 focus-visible:outline-accent",
+                activeFilterCount > 0
+                  ? "bg-accent/10 text-accent font-semibold"
+                  : "text-fg-muted hover:text-fg hover:bg-surface-2"
+              )}
+            >
+              <SlidersHorizontal className="w-5 h-5" />
+              {activeFilterCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-accent text-accent-fg font-semibold text-[10px] flex items-center justify-center shrink-0">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Row 2: X-style tabs Latest | Top (+ Relevance when q) */}
+          <div
+            className="flex border-b border-line"
+            role="tablist"
+            aria-label="Feed sort order"
           >
-            <SlidersHorizontal className="w-5 h-5" />
-            {activeFilterCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-accent text-accent-fg font-semibold text-[10px] flex items-center justify-center shrink-0">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
+            {tabs.map((tab) => {
+              const isActive = currentSort === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  role="tab"
+                  aria-selected={isActive}
+                  type="button"
+                  onClick={() => handleSortChange(tab.value)}
+                  className={cn(
+                    "flex-1 py-3 text-sm font-semibold transition-colors flex flex-col items-center justify-center relative cursor-pointer",
+                    isActive
+                      ? "text-fg"
+                      : "text-fg-muted hover:bg-surface-2 hover:text-fg font-normal"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {isActive && (
+                    <div className="absolute bottom-0 h-0.5 w-12 bg-accent rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Row 2: X-style tabs Latest | Top (+ Relevance when q) */}
-        <div
-          className="flex border-b border-line"
-          role="tablist"
-          aria-label="Feed sort order"
-        >
-          {tabs.map((tab) => {
-            const isActive = currentSort === tab.value;
-            return (
-              <button
-                key={tab.value}
-                role="tab"
-                aria-selected={isActive}
-                type="button"
-                onClick={() => handleSortChange(tab.value)}
-                className={cn(
-                  "flex-1 py-3 text-sm font-semibold transition-colors flex flex-col items-center justify-center relative cursor-pointer",
-                  isActive
-                    ? "text-fg"
-                    : "text-fg-muted hover:bg-surface-2 hover:text-fg font-normal"
-                )}
-              >
-                <span>{tab.label}</span>
-                {isActive && (
-                  <div className="absolute bottom-0 h-0.5 w-12 bg-accent rounded-full" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+          {/* Row 3: Search pill input (< xl only; from xl search is in the right rail) */}
+          <div className="xl:hidden py-2 border-b border-line">
+            <SearchInput
+              value={filters.q || ""}
+              onChange={handleSearchChange}
+              placeholder="Search issues"
+            />
+          </div>
 
-        {/* Row 3: Search pill input (< xl only; from xl search is in the right rail) */}
-        <div className="xl:hidden px-4 py-2 border-b border-line">
-          <SearchInput
-            value={filters.q || ""}
-            onChange={handleSearchChange}
-            placeholder="Search issues"
+          {/* Row 4: Quiet FilterChips row (only when chips exist) */}
+          <FilterChips
+            filters={filters}
+            onRemoveFilter={handleRemoveChip}
+            onClearAll={clearAllFilters}
+            className="py-2 border-b border-line"
           />
         </div>
-
-        {/* Row 4: Quiet FilterChips row (only when chips exist) */}
-        <FilterChips
-          filters={filters}
-          onRemoveFilter={handleRemoveChip}
-          onClearAll={clearAllFilters}
-          className="px-4 py-2 border-b border-line"
-        />
       </div>
 
       {/* 2. FilterSheet Drawer / Bottom Sheet */}
