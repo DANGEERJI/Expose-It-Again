@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Home,
@@ -12,12 +12,22 @@ import {
   LogOut,
   MapPin,
   Flame,
+  Search,
+  X,
+  MoreHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Logo } from "@/components/ui/Logo";
 import { Avatar } from "@/components/ui/Avatar";
 import { Tooltip, TooltipProvider } from "@/components/ui/Tooltip";
 import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/DropdownMenu";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { useStatesSummary } from "@/lib/hooks/useStatesSummary";
 import { CATEGORIES } from "@/lib/categories";
@@ -25,6 +35,81 @@ import { logout } from "@/lib/api/auth";
 
 export interface AppShellProps {
   children: React.ReactNode;
+}
+
+function RightRailSearch() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const currentQ = searchParams?.get("q") ?? "";
+  const [value, setValue] = React.useState(currentQ);
+
+  React.useEffect(() => {
+    setValue(currentQ);
+  }, [currentQ]);
+
+  const updateSearch = React.useCallback(
+    (newQuery: string) => {
+      const params = new URLSearchParams(searchParams?.toString() ?? "");
+      const trimmed = newQuery.trim();
+      if (trimmed) {
+        params.set("q", trimmed);
+        if (!params.get("sort")) {
+          params.set("sort", "relevance");
+        }
+      } else {
+        params.delete("q");
+        if (params.get("sort") === "relevance") {
+          params.set("sort", "latest");
+        }
+      }
+      router.replace(`/dashboard?${params.toString()}`);
+    },
+    [router, searchParams]
+  );
+
+  // Debounce 300ms
+  React.useEffect(() => {
+    if (value === currentQ) return;
+    const timer = setTimeout(() => {
+      updateSearch(value);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [value, currentQ, updateSearch]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      updateSearch(value);
+    }
+  };
+
+  return (
+    <div role="search" className="relative w-full">
+      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle pointer-events-none" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="Search issues"
+        aria-label="Search issues"
+        className="w-full h-10 pl-10 pr-9 rounded-full bg-surface-2 border border-line text-sm text-fg placeholder:text-fg-subtle focus:outline-none focus:border-accent transition-colors"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => {
+            setValue("");
+            updateSearch("");
+          }}
+          aria-label="Clear search"
+          className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-fg-subtle hover:text-fg transition-colors"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function AppShell({ children }: AppShellProps) {
@@ -83,29 +168,37 @@ export function AppShell({ children }: AppShellProps) {
   // Loading Skeleton State for AppShell
   if (isUserLoading) {
     return (
-      <div className="min-h-screen w-full bg-canvas text-fg flex flex-col md:flex-row">
-        {/* Skeleton SideNav */}
-        <aside className="hidden md:flex flex-col shrink-0 h-screen sticky top-0 border-r border-line bg-surface/40 md:w-[4.5rem] lg:w-[15rem] h-dvh px-3 lg:px-4 py-4 justify-between">
-          <div className="space-y-6">
-            <Skeleton className="w-8 h-8 rounded-[8px]" />
-            <div className="space-y-3 pt-4">
-              <Skeleton className="w-full h-10 rounded-[--radius-control]" />
-              <Skeleton className="w-full h-10 rounded-[--radius-control]" />
-              <Skeleton className="w-full h-10 rounded-[--radius-control]" />
+      <div className="min-h-screen w-full bg-canvas text-fg flex flex-col">
+        <div className="flex-1 w-full max-w-[90rem] mx-auto flex justify-center">
+          {/* Skeleton SideNav */}
+          <aside className="hidden md:flex flex-col shrink-0 sticky top-0 h-dvh md:w-[4.5rem] lg:w-[15rem] xl:w-[17rem] px-3 lg:px-4 py-5 justify-between">
+            <div className="space-y-6">
+              <Skeleton className="w-8 h-8 rounded-[8px]" />
+              <div className="space-y-3 pt-4">
+                <Skeleton className="w-full h-10 rounded-[--radius-control]" />
+                <Skeleton className="w-full h-10 rounded-[--radius-control]" />
+                <Skeleton className="w-full h-10 rounded-[--radius-control]" />
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Skeleton className="w-9 h-9 rounded-full shrink-0" />
-            <Skeleton className="hidden lg:block w-24 h-4" />
-          </div>
-        </aside>
+            <div className="flex items-center gap-3">
+              <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+              <Skeleton className="hidden lg:block w-24 h-4" />
+            </div>
+          </aside>
 
-        {/* Skeleton Center Content */}
-        <main className="flex-1 min-w-0 min-h-screen px-[clamp(1rem,2vw,2.5rem)] pt-4 md:pt-6 pb-24 md:pb-8 space-y-4">
-          <Skeleton className="w-48 h-8 rounded-[--radius-control]" />
-          <Skeleton className="w-full h-24 rounded-[--radius-card]" />
-          <Skeleton className="w-full h-48 rounded-[--radius-card]" />
-        </main>
+          {/* Skeleton Center Feed Column */}
+          <main className="w-full min-h-screen lg:w-[clamp(36rem,44vw,46rem)] shrink-0 lg:border-x lg:border-line px-4 py-6 space-y-4">
+            <Skeleton className="w-48 h-8 rounded-[--radius-control]" />
+            <Skeleton className="w-full h-24 rounded-[--radius-card]" />
+            <Skeleton className="w-full h-48 rounded-[--radius-card]" />
+          </main>
+
+          {/* Skeleton Right Rail */}
+          <aside className="hidden xl:block w-[clamp(18rem,22vw,24rem)] shrink-0 pl-6 pr-4 py-5 space-y-4">
+            <Skeleton className="w-full h-10 rounded-full" />
+            <Skeleton className="w-full h-48 rounded-[--radius-card]" />
+          </aside>
+        </div>
       </div>
     );
   }
@@ -121,7 +214,7 @@ export function AppShell({ children }: AppShellProps) {
           Skip to content
         </a>
 
-        {/* Mobile TopBar (< md) */}
+        {/* Mobile TopBar (< md) - SOLID */}
         <header className="md:hidden sticky top-0 z-30 w-full h-14 bg-canvas border-b border-line px-4 flex items-center justify-between">
           <Logo size="sm" href="/dashboard" />
           <Link
@@ -133,12 +226,12 @@ export function AppShell({ children }: AppShellProps) {
           </Link>
         </header>
 
-        {/* Body Container */}
-        <div className="flex-1 w-full max-w-[120rem] mx-auto flex">
-          {/* SideNav (Tablet 72px rail, Desktop 240px rail) */}
+        {/* Body Container: centred 3-column group (max-w-[90rem]) */}
+        <div className="flex-1 w-full max-w-[90rem] mx-auto flex justify-center">
+          {/* SideNav (Tablet: 4.5rem icon rail, Desktop: lg:15rem, xl:17rem) */}
           <nav
             aria-label="Main Navigation"
-            className="hidden md:flex flex-col shrink-0 h-screen sticky top-0 border-r border-line bg-surface/30 backdrop-blur-xs select-none md:w-[4.5rem] lg:w-[15rem] h-dvh px-2.5 lg:px-4 py-5 justify-between"
+            className="hidden md:flex flex-col shrink-0 sticky top-0 h-dvh select-none md:w-[4.5rem] lg:w-[15rem] xl:w-[17rem] px-2.5 lg:px-4 py-5 justify-between"
           >
             {/* Top section: Logo & Nav items */}
             <div className="space-y-6">
@@ -160,104 +253,86 @@ export function AppShell({ children }: AppShellProps) {
 
               {/* Navigation links */}
               <div className="space-y-1.5 pt-2">
-                {/* Home */}
-                <Tooltip side="right" content="Home" className="lg:hidden">
-                  <Link
-                    href="/dashboard"
-                    aria-current={navItems[0].isActive ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-3.5 px-3 py-2.5 rounded-[--radius-control] text-sm font-medium transition-colors",
-                      navItems[0].isActive
-                        ? "bg-accent-soft text-accent font-semibold"
-                        : "text-fg-muted hover:bg-surface-2 hover:text-fg",
-                      "justify-center lg:justify-start"
-                    )}
-                  >
-                    <Home className="w-5 h-5 shrink-0" />
-                    <span className="hidden lg:inline">Home</span>
-                  </Link>
-                </Tooltip>
-
-                {/* Explore */}
-                <Tooltip side="right" content="Explore" className="lg:hidden">
-                  <Link
-                    href="/explore"
-                    aria-current={navItems[1].isActive ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-3.5 px-3 py-2.5 rounded-[--radius-control] text-sm font-medium transition-colors",
-                      navItems[1].isActive
-                        ? "bg-accent-soft text-accent font-semibold"
-                        : "text-fg-muted hover:bg-surface-2 hover:text-fg",
-                      "justify-center lg:justify-start"
-                    )}
-                  >
-                    <Compass className="w-5 h-5 shrink-0" />
-                    <span className="hidden lg:inline">Explore</span>
-                  </Link>
-                </Tooltip>
-
-                {/* Profile */}
-                <Tooltip side="right" content="Profile" className="lg:hidden">
-                  <Link
-                    href={profileHref}
-                    aria-current={navItems[2].isActive ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-3.5 px-3 py-2.5 rounded-[--radius-control] text-sm font-medium transition-colors",
-                      navItems[2].isActive
-                        ? "bg-accent-soft text-accent font-semibold"
-                        : "text-fg-muted hover:bg-surface-2 hover:text-fg",
-                      "justify-center lg:justify-start"
-                    )}
-                  >
-                    <User className="w-5 h-5 shrink-0" />
-                    <span className="hidden lg:inline">Profile</span>
-                  </Link>
-                </Tooltip>
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Tooltip key={item.label} side="right" content={item.label} className="lg:hidden">
+                      <Link
+                        href={item.href}
+                        aria-current={item.isActive ? "page" : undefined}
+                        className={cn(
+                          "flex items-center gap-3.5 px-3 py-2.5 rounded-[--radius-control] text-sm transition-colors",
+                          item.isActive
+                            ? "font-semibold text-fg bg-surface-2"
+                            : "text-fg-muted hover:bg-surface-2 hover:text-fg font-normal",
+                          "justify-center lg:justify-start"
+                        )}
+                      >
+                        <Icon className={cn("w-5 h-5 shrink-0", item.isActive && "fill-current")} />
+                        <span className="hidden lg:inline">{item.label}</span>
+                      </Link>
+                    </Tooltip>
+                  );
+                })}
               </div>
 
-              {/* Create Issue Action Button */}
+              {/* Pill "Report an issue" Button */}
               <div className="pt-2">
-                <Tooltip side="right" content="Report issue" className="lg:hidden">
+                <Tooltip side="right" content="Report an issue" className="lg:hidden">
                   <Link
                     href="/create"
-                    className="w-full flex items-center justify-center gap-2 h-11 rounded-[--radius-control] bg-accent hover:bg-accent-hover text-accent-fg font-medium shadow-sm transition-colors active:scale-98"
-                    aria-label="Report issue"
+                    className="w-full flex items-center justify-center gap-2 h-11 rounded-full bg-accent hover:bg-accent-hover text-accent-fg font-medium transition-colors active:scale-98"
+                    aria-label="Report an issue"
                   >
-                    <Plus className="w-5 h-5" />
-                    <span className="hidden lg:inline">Report issue</span>
+                    <Plus className="w-5 h-5 stroke-[2.25]" />
+                    <span className="hidden lg:inline">Report an issue</span>
                   </Link>
                 </Tooltip>
               </div>
             </div>
 
-            {/* Bottom Section: User Mini-card & Log out */}
-            <div className="pt-4 border-t border-line/60">
-              {/* Desktop User Mini-card */}
-              <div className="hidden lg:flex items-center justify-between p-1.5 rounded-[--radius-control] hover:bg-surface-2 transition-colors">
-                <Link
-                  href={profileHref}
-                  className="flex items-center gap-2.5 min-w-0"
-                  aria-label={`Logged in as ${username}`}
-                >
-                  <Avatar username={username} size={36} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-fg truncate">
-                      {username}
-                    </p>
-                    <p className="text-[11px] text-fg-subtle truncate">
-                      View profile
-                    </p>
-                  </div>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  aria-label="Log out"
-                  className="p-1.5 text-fg-muted hover:text-danger rounded-[4px] hover:bg-surface-3 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
+            {/* Bottom Section: User Mini-card with Menu */}
+            <div className="pt-4 border-t border-line">
+              {/* Desktop User Mini-card Menu */}
+              <div className="hidden lg:block">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="w-full flex items-center justify-between p-2 rounded-full hover:bg-surface-2 transition-colors cursor-pointer text-left focus:outline-none focus:ring-1 focus:ring-accent"
+                      aria-label="User account menu"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar username={username} size={36} />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-fg truncate">
+                            {username}
+                          </p>
+                          <p className="text-[11px] text-fg-subtle truncate">
+                            View profile
+                          </p>
+                        </div>
+                      </div>
+                      <MoreHorizontal className="w-4 h-4 text-fg-muted shrink-0" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" side="top" className="w-48 mb-2">
+                    <DropdownMenuItem asChild>
+                      <Link href={profileHref} className="flex items-center gap-2 cursor-pointer">
+                        <User className="w-4 h-4" />
+                        <span>Profile</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={handleLogout}
+                      className="flex items-center gap-2 text-danger hover:text-danger cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Log out</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
               {/* Tablet Icon Rail Mini-Card */}
@@ -273,7 +348,7 @@ export function AppShell({ children }: AppShellProps) {
                     type="button"
                     onClick={handleLogout}
                     aria-label="Log out"
-                    className="p-2 text-fg-muted hover:text-danger rounded-[--radius-control] hover:bg-surface-2 transition-colors"
+                    className="p-2 text-fg-muted hover:text-danger rounded-[--radius-control] hover:bg-surface-2 transition-colors cursor-pointer"
                   >
                     <LogOut className="w-5 h-5" />
                   </button>
@@ -282,27 +357,32 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </nav>
 
-          {/* Centre Main Content (max 680px) */}
+          {/* Centre Main / Feed Column (Single column with side hairlines, clamp 36-46rem) */}
           <main
             id="main-content"
-            className="flex-1 min-w-0 w-full min-h-screen px-[clamp(1rem,2vw,2.5rem)] pt-4 md:pt-6 pb-24 md:pb-8"
+            className="w-full min-h-screen lg:w-[clamp(36rem,44vw,46rem)] shrink-0 lg:border-x lg:border-line pb-24 md:pb-8"
           >
             {children}
           </main>
 
-          {/* RightRail (Desktop >= xl sticky 320px) */}
+          {/* Right Rail from xl (sticky, search pill, Browse by state, Categories, footer) */}
           <aside
             aria-label="Explore and categories"
-            className="hidden xl:block w-[clamp(18rem,22vw,23rem)] shrink-0 sticky top-0 h-dvh overflow-y-auto pl-6 pr-2 py-6 space-y-6"
+            className="hidden xl:block w-[clamp(18rem,22vw,24rem)] shrink-0 sticky top-0 h-dvh overflow-y-auto pl-6 pr-4 py-5 space-y-5"
           >
+            {/* Search Pill (shared q URL param) */}
+            <Suspense fallback={<div className="h-10 rounded-full bg-surface-2 border border-line" />}>
+              <RightRailSearch />
+            </Suspense>
+
             {/* Top 5 States by Issue Count */}
             {topStates.length > 0 && (
-              <div className="p-4 rounded-[--radius-card] border border-line bg-surface/60 space-y-3">
+              <div className="p-4 rounded-[--radius-card] border border-line bg-surface space-y-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-fg-muted uppercase tracking-wider">
                   <Flame className="w-3.5 h-3.5 text-accent" />
                   <span>Browse by state</span>
                 </div>
-                <div className="divide-y divide-line/40">
+                <div className="divide-y divide-line">
                   {topStates.map((state) => (
                     <Link
                       key={state.code}
@@ -323,7 +403,7 @@ export function AppShell({ children }: AppShellProps) {
             )}
 
             {/* Category Quick Filters */}
-            <div className="p-4 rounded-[--radius-card] border border-line bg-surface/60 space-y-3">
+            <div className="p-4 rounded-[--radius-card] border border-line bg-surface space-y-3">
               <h3 className="text-xs font-semibold text-fg-muted uppercase tracking-wider">
                 Categories
               </h3>
@@ -351,7 +431,7 @@ export function AppShell({ children }: AppShellProps) {
           </aside>
         </div>
 
-        {/* Mobile BottomNav (< md) */}
+        {/* Mobile BottomNav (< md) - SOLID */}
         <nav
           aria-label="Mobile Navigation"
           className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-canvas border-t border-line px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around"
