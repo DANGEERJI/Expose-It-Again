@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 export function CtaBand() {
   return (
     <section className="py-16 md:py-20 border-b border-line bg-[radial-gradient(ellipse_at_bottom,rgba(255,122,26,0.1)_0%,transparent_70%)]">
-      <div className="max-w-4xl mx-auto px-4 md:px-6 text-center space-y-6">
+      <div className="max-w-[100rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] text-center space-y-6">
         <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-fg">
           Your street. Your city. Your voice.
         </h2>

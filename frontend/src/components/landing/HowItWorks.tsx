@@ -26,7 +26,7 @@ export function HowItWorks() {
 
   return (
     <section className="py-16 md:py-24 border-b border-line">
-      <div className="max-w-6xl mx-auto px-4 md:px-6 space-y-10">
+      <div className="max-w-[100rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] space-y-10">
         <div className="text-left max-w-xl">
           <span className="text-xs font-semibold tracking-wider uppercase text-accent">
             Workflow

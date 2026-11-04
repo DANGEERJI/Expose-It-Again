@@ -7,7 +7,7 @@ export function Footer() {
 
   return (
     <footer className="w-full py-8 border-t border-line bg-surface/50">
-      <div className="max-w-6xl mx-auto px-4 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="max-w-[100rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Logo size="sm" />
           <span className="text-xs text-fg-muted">

@@ -21,7 +21,7 @@ const IndiaMap = dynamic(
 export function StatesTeaser() {
   return (
     <section className="py-16 md:py-24 border-b border-line">
-      <div className="max-w-6xl mx-auto px-4 md:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div className="max-w-[100rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-5 flex flex-col items-start gap-5 text-left">
           <span className="text-xs font-semibold tracking-wider uppercase text-accent">
             Geographic Coverage

@@ -24,7 +24,7 @@ const IndiaOutlineMap = dynamic(
 export function Hero() {
   return (
     <section className="relative overflow-hidden py-12 md:py-20 border-b border-line">
-      <div className="max-w-[120rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <div className="max-w-[100rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         {/* Left Column: Copy & Actions */}
         <div className="lg:col-span-7 flex flex-col items-start gap-6 text-left z-10">
           <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.1] text-fg">

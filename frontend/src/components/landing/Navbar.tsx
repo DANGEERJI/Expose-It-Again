@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 export function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-line bg-canvas/80 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between">
+      <div className="max-w-[100rem] mx-auto px-[clamp(1rem,2vw,2.5rem)] h-16 flex items-center justify-between">
         <Logo href="/" size="md" />
 
         <div className="flex items-center gap-3">
