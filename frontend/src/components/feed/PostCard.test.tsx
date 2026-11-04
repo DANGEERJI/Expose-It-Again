@@ -173,4 +173,39 @@ describe("PostCard component (P6-00a)", () => {
     expect(formatCompactCount(500)).toBe("500");
     expect(formatCompactCount(1000000)).toBe("1M");
   });
+
+  it("renders up to two category dots and +N when post has >2 categories", () => {
+    const postWith3Cats: PostResponse = {
+      ...mockPost,
+      categories: ["EDUCATION", "CORRUPTION", "OTHER"],
+    };
+    render(<PostCard post={postWith3Cats} />);
+    expect(screen.getByText("Education")).toBeDefined();
+    expect(screen.getByText("Corruption")).toBeDefined();
+    expect(screen.queryByText("Other")).toBeNull();
+    expect(screen.getByText("+1")).toBeDefined();
+  });
+
+  it("renders compact variant with py-2, without share button, and accent border when highlighted", () => {
+    const { rerender } = render(<PostCard post={mockPost} variant="compact" isHighlighted={false} />);
+    const article = screen.getByRole("article");
+    expect(article.className).toContain("py-2");
+    expect(screen.queryByRole("button", { name: /share/i })).toBeNull();
+    expect(article.className).not.toContain("border-l-2 border-l-accent");
+
+    rerender(<PostCard post={mockPost} variant="compact" isHighlighted={true} />);
+    expect(article.className).toContain("border-l-2 border-l-accent");
+  });
+
+  it("preserves upvote interaction without triggering card navigation", () => {
+    render(<PostCard post={mockPost} />);
+    const mainLink = screen.getByRole("link", {
+      name: "View issue: Broken street lights in Sector 14",
+    });
+    const linkClickSpy = vi.spyOn(mainLink, "click");
+    const upvoteBtn = screen.getByRole("button", { name: /^upvote/i });
+    fireEvent.click(upvoteBtn);
+    expect(linkClickSpy).not.toHaveBeenCalled();
+    linkClickSpy.mockRestore();
+  });
 });

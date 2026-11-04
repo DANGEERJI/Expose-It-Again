@@ -4,12 +4,13 @@ import { getAvatarColors, getAvatarInitial } from "@/lib/avatar";
 
 export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
   username?: string;
-  size?: 28 | 36 | 48 | 72;
+  size?: 28 | 36 | 40 | 48 | 72;
 }
 
 const sizeClasses: Record<number, string> = {
   28: "w-7 h-7 text-xs",
   36: "w-9 h-9 text-sm",
+  40: "w-10 h-10 text-sm font-semibold",
   48: "w-12 h-12 text-base font-semibold",
   72: "w-[72px] h-[72px] text-2xl font-semibold",
 };
