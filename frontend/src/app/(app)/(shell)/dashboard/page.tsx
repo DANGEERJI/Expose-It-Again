@@ -7,7 +7,6 @@ import axios from "axios";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { SearchInput } from "@/components/feed/SearchInput";
-import { SortToggle } from "@/components/feed/SortToggle";
 import { FilterChips } from "@/components/feed/FilterChips";
 import { FilterSheet } from "@/components/feed/FilterSheet";
 import { PostCard } from "@/components/feed/PostCard";
@@ -103,12 +102,18 @@ function DashboardContent() {
   const handleSearchChange = (query: string) => {
     if (query) {
       updateFilter("q", query);
+      if (!filters.sort) {
+        updateFilter("sort", "relevance");
+      }
     } else {
       removeFilter("q");
+      if (filters.sort === "relevance") {
+        updateFilter("sort", "latest");
+      }
     }
   };
 
-  // Handle Sort Toggle Change
+  // Handle Tab Sort Change
   const handleSortChange = (newSort: SortOption) => {
     updateFilter("sort", newSort);
   };
@@ -132,21 +137,30 @@ function DashboardContent() {
       : null;
   const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : null;
 
-  return (
-    <div className="w-full flex flex-col gap-4">
-      {/* 1. Header Bar: SearchInput, Filters Button, SortToggle */}
-      <div className="sticky top-14 md:top-0 z-30 bg-canvas border-b border-line pt-1 pb-3 space-y-3">
-        <div className="flex items-center gap-2.5">
-          {/* SearchInput with 300ms debounce */}
-          <div className="flex-1 min-w-0">
-            <SearchInput
-              value={filters.q || ""}
-              onChange={handleSearchChange}
-              placeholder="Search issues"
-            />
-          </div>
+  // Tabs: Relevance only when q is present; default to Relevance when q is set
+  const hasSearch = Boolean(filters.q);
+  const tabs: { label: string; value: SortOption }[] = hasSearch
+    ? [
+        { label: "Relevance", value: "relevance" },
+        { label: "Latest", value: "latest" },
+        { label: "Top", value: "top" },
+      ]
+    : [
+        { label: "Latest", value: "latest" },
+        { label: "Top", value: "top" },
+      ];
 
-          {/* Filters Button */}
+  const currentSort: SortOption =
+    filters.sort || (hasSearch ? "relevance" : "latest");
+
+  return (
+    <div className="w-full flex flex-col">
+      {/* 1. Sticky Header (SOLID): Row 1 Title+FilterBtn, Row 2 Tabs, Row 3 Search (<xl), Chips */}
+      <div className="sticky top-14 md:top-0 z-30 bg-canvas border-b border-line">
+        {/* Row 1: Page Title "Home" + Filters icon-button with count badge */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line">
+          <h1 className="text-xl font-bold text-fg">Home</h1>
+
           <button
             type="button"
             onClick={() => setIsFilterSheetOpen(true)}
@@ -154,41 +168,72 @@ function DashboardContent() {
               activeFilterCount > 0 ? `, ${activeFilterCount} active` : ""
             }`}
             className={cn(
-              "relative h-11 px-3.5 rounded-[--radius-control] border font-medium text-xs flex items-center gap-2 transition-colors shrink-0",
-              "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+              "relative p-2 rounded-full transition-colors shrink-0 cursor-pointer",
+              "focus-visible:outline-2 focus-visible:outline-accent",
               activeFilterCount > 0
-                ? "bg-accent/10 border-accent/40 text-accent font-semibold"
-                : "bg-surface-2 border-line text-fg hover:border-line-strong hover:bg-surface-3"
+                ? "bg-accent/10 text-accent font-semibold"
+                : "text-fg-muted hover:text-fg hover:bg-surface-2"
             )}
           >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span className="hidden sm:inline">Filters</span>
+            <SlidersHorizontal className="w-5 h-5" />
             {activeFilterCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-accent text-accent-fg font-bold text-[10px] flex items-center justify-center shrink-0">
+              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-accent text-accent-fg font-bold text-[10px] flex items-center justify-center shrink-0">
                 {activeFilterCount}
               </span>
             )}
           </button>
         </div>
 
-        {/* SortToggle & Active Chips Bar */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <SortToggle
-            sort={filters.sort || (filters.q ? "relevance" : "latest")}
-            hasSearchQuery={Boolean(filters.q)}
-            onChange={handleSortChange}
+        {/* Row 2: X-style tabs Latest | Top (+ Relevance when q) */}
+        <div
+          className="flex border-b border-line"
+          role="tablist"
+          aria-label="Feed sort order"
+        >
+          {tabs.map((tab) => {
+            const isActive = currentSort === tab.value;
+            return (
+              <button
+                key={tab.value}
+                role="tab"
+                aria-selected={isActive}
+                type="button"
+                onClick={() => handleSortChange(tab.value)}
+                className={cn(
+                  "flex-1 py-3 text-sm font-semibold transition-colors flex flex-col items-center justify-center relative cursor-pointer",
+                  isActive
+                    ? "text-fg"
+                    : "text-fg-muted hover:bg-surface-2 hover:text-fg font-normal"
+                )}
+              >
+                <span>{tab.label}</span>
+                {isActive && (
+                  <div className="absolute bottom-0 h-0.5 w-12 bg-accent rounded-full" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Row 3: Search pill input (< xl only; from xl search is in the right rail) */}
+        <div className="xl:hidden px-4 py-2 border-b border-line">
+          <SearchInput
+            value={filters.q || ""}
+            onChange={handleSearchChange}
+            placeholder="Search issues"
           />
         </div>
 
-        {/* 2. FilterChips Row */}
+        {/* Row 4: Quiet FilterChips row (only when chips exist) */}
         <FilterChips
           filters={filters}
           onRemoveFilter={handleRemoveChip}
           onClearAll={clearAllFilters}
+          className="px-4 py-2 border-b border-line"
         />
       </div>
 
-      {/* 3. FilterSheet Drawer / Bottom Sheet */}
+      {/* 2. FilterSheet Drawer / Bottom Sheet */}
       <FilterSheet
         open={isFilterSheetOpen}
         onOpenChange={setIsFilterSheetOpen}
@@ -196,11 +241,11 @@ function DashboardContent() {
         onApply={(draft) => setFilters(draft, { push: true })}
       />
 
-      {/* 4. Feed Content / States */}
-      <div className="w-full space-y-4 pt-1">
+      {/* 3. Feed Content / States */}
+      <div className="w-full">
         {/* Loading Skeletons */}
         {isLoading && (
-          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))]">
+          <div>
             <PostCardSkeleton />
             <PostCardSkeleton />
             <PostCardSkeleton />
@@ -209,7 +254,7 @@ function DashboardContent() {
 
         {/* Error State */}
         {isError && !isLoading && (
-          <div className="py-6">
+          <div className="p-6">
             {isRateLimited ? (
               <div
                 role="alert"
@@ -238,7 +283,7 @@ function DashboardContent() {
 
         {/* Empty States */}
         {!isLoading && !isError && allPosts.length === 0 && (
-          <div className="py-8">
+          <div className="py-12 px-4">
             {activeFilterCount > 0 ? (
               <EmptyState
                 icon={Inbox}
@@ -261,26 +306,25 @@ function DashboardContent() {
           </div>
         )}
 
-        {/* Post Cards List */}
+        {/* Post Rows List */}
         {!isLoading && !isError && allPosts.length > 0 && (
-          <div className="space-y-6">
-            <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))]">
-              {allPosts.map((post) => (
-                <PostCard key={post.id} post={post} />
-              ))}
+          <div>
+            {allPosts.map((post) => (
+              <PostCard key={post.id} post={post} />
+            ))}
 
-              {/* Loading more skeletons */}
-              {isFetchingNextPage && (
-                <>
-                  <PostCardSkeleton />
-                  <PostCardSkeleton />
-                </>
-              )}
-            </div>
+            {/* Loading more skeleton rows */}
+            {isFetchingNextPage && (
+              <>
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+              </>
+            )}
 
             {/* End of list indicator */}
             {!hasNextPage && (
-              <div className="py-8 text-center select-none">
+              <div className="py-8 text-center select-none border-t border-line">
                 <p className="text-xs font-medium text-fg-subtle">
                   You&apos;re all caught up
                 </p>
@@ -300,7 +344,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] pt-4">
+        <div>
           <PostCardSkeleton />
           <PostCardSkeleton />
           <PostCardSkeleton />

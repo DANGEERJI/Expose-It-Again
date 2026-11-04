@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
-import { X, RotateCcw } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getStateName } from "@/lib/geo/states";
 import { getCategoryMeta } from "@/lib/categories";
+import { findStateByPoint } from "@/lib/geo/geojson";
 import type { FeedFilters } from "@/lib/filters";
 
 export interface FilterChipsProps {
@@ -28,6 +29,30 @@ export function FilterChips({
   onClearAll,
   className,
 }: FilterChipsProps) {
+  const [nearStateName, setNearStateName] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (filters.lat !== undefined && filters.lon !== undefined) {
+      findStateByPoint(filters.lat, filters.lon)
+        .then((state) => {
+          if (active) {
+            setNearStateName(state?.name ?? null);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setNearStateName(null);
+          }
+        });
+    } else {
+      setNearStateName(null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [filters.lat, filters.lon]);
+
   const chips: ChipItem[] = [];
 
   // 1. Search Query chip
@@ -66,13 +91,14 @@ export function FilterChips({
     }
   }
 
-  // 4. Near Location chip (per P4-04a: "Near: 10 km of 30.77, 76.57")
+  // 4. Near Location chip (append state name if point resolves)
   if (filters.lat !== undefined && filters.lon !== undefined) {
     const radius = filters.r ?? 10;
+    const locationSuffix = nearStateName ? ` · ${nearStateName}` : "";
     chips.push({
       id: "chip-near",
       key: "lat",
-      label: `Near: ${radius} km of ${filters.lat}, ${filters.lon}`,
+      label: `Near: ${radius} km of ${filters.lat}, ${filters.lon}${locationSuffix}`,
       ariaLabel: `Remove location filter Near: ${radius} km of ${filters.lat}, ${filters.lon}`,
     });
   }
@@ -86,36 +112,35 @@ export function FilterChips({
       role="region"
       aria-label="Active filters"
       className={cn(
-        "w-full flex flex-nowrap md:flex-wrap items-center gap-2 overflow-x-auto md:overflow-visible py-1 scrollbar-none select-none",
+        "w-full flex flex-nowrap md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible py-1.5 scrollbar-none select-none",
         className
       )}
     >
       {chips.map((chip) => (
         <span
           key={chip.id}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-2 border border-line-strong text-fg shrink-0"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-normal bg-transparent border border-line text-fg shrink-0"
         >
           <span>{chip.label}</span>
           <button
             type="button"
             onClick={() => onRemoveFilter(chip.key, chip.subValue)}
             aria-label={chip.ariaLabel}
-            className="p-0.5 rounded-full text-fg-muted hover:text-fg hover:bg-surface-3 transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+            className="p-0.5 rounded-full text-fg-subtle hover:text-fg hover:bg-surface-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </span>
       ))}
 
-      {/* Clear All button when >= 2 chips */}
+      {/* Clear All text button when >= 2 chips */}
       {chips.length >= 2 && (
         <button
           type="button"
           onClick={onClearAll}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-accent hover:text-accent-hover bg-accent-soft hover:bg-accent/20 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-accent"
+          className="text-[13px] text-fg-muted hover:text-fg hover:underline transition-colors shrink-0 px-2 py-1 cursor-pointer"
         >
-          <RotateCcw className="w-3 h-3" />
-          <span>Clear all</span>
+          Clear all
         </button>
       )}
     </div>

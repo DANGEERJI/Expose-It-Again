@@ -78,7 +78,7 @@ export function SearchInput({
         {placeholder}
       </label>
 
-      <div className="absolute left-3.5 flex items-center pointer-events-none text-fg-muted">
+      <div className="absolute left-3.5 flex items-center pointer-events-none text-fg-subtle">
         <Search className="w-4 h-4" />
       </div>
 
@@ -92,21 +92,21 @@ export function SearchInput({
         placeholder={placeholder}
         aria-label={placeholder}
         className={cn(
-          "w-full h-11 pl-10 pr-10 text-sm rounded-[--radius-control] border border-line",
+          "w-full h-10 pl-10 pr-9 text-sm rounded-full border border-line",
           "bg-surface-2 text-fg placeholder:text-fg-subtle transition-colors duration-150",
-          "hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+          "hover:border-line-strong focus:outline-none focus:border-accent",
           "[&::-webkit-search-cancel-button]:hidden"
         )}
       />
 
-      {query.length > 0 && (
+      {query && (
         <button
           type="button"
           onClick={handleClear}
           aria-label="Clear search"
-          className="absolute right-3 p-1 rounded-full text-fg-muted hover:text-fg hover:bg-surface-3 transition-colors"
+          className="absolute right-3 p-0.5 rounded-full text-fg-subtle hover:text-fg transition-colors"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       )}
     </div>
