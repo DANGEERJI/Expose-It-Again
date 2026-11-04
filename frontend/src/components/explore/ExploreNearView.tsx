@@ -11,7 +11,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import api from "@/lib/axios";
 import type { PagedResponse, PostResponse } from "@/lib/types";
 import { Navigation, MapPin, ExternalLink, Loader2, AlertCircle } from "lucide-react";
-import { cn } from "@/lib/cn";
 
 export interface ExploreNearViewProps {
   initialLat?: number;
@@ -162,7 +161,7 @@ export function ExploreNearView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Map Column */}
         <div className="lg:col-span-7 xl:col-span-7 lg:sticky lg:top-[5.5rem] z-10">
-          <div className="border border-line rounded-[--radius-card] overflow-hidden bg-surface-2 shadow-sm">
+          <div className="border border-line rounded-[--radius-card] overflow-hidden bg-surface-2">
             <LocationPicker
               value={pin}
               onChange={setPin}

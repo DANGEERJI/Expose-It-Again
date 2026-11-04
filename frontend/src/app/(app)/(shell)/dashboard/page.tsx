@@ -159,7 +159,7 @@ function DashboardContent() {
       <div className="sticky top-14 md:top-0 z-30 bg-canvas border-b border-line">
         {/* Row 1: Page Title "Home" + Filters icon-button with count badge */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-          <h1 className="text-xl font-bold text-fg">Home</h1>
+          <h1 className="text-xl font-semibold text-fg">Home</h1>
 
           <button
             type="button"
@@ -177,7 +177,7 @@ function DashboardContent() {
           >
             <SlidersHorizontal className="w-5 h-5" />
             {activeFilterCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-accent text-accent-fg font-bold text-[10px] flex items-center justify-center shrink-0">
+              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-accent text-accent-fg font-semibold text-[10px] flex items-center justify-center shrink-0">
                 {activeFilterCount}
               </span>
             )}

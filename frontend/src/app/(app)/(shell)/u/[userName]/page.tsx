@@ -127,7 +127,7 @@ export default function UserProfilePage() {
   return (
     <div className="w-full max-w-[48rem] mx-auto px-4 py-6 md:py-8 flex flex-col gap-6">
       {/* Profile Header */}
-      <div className="p-6 rounded-[--radius-card] bg-surface-2 border border-line shadow-xs">
+      <div className="p-6 rounded-[--radius-card] bg-surface-2 border border-line">
         {isProfileLoading ? (
           <div className="flex items-center gap-5">
             <Skeleton className="w-[4.5rem] h-[4.5rem] rounded-full shrink-0" />
@@ -142,10 +142,10 @@ export default function UserProfilePage() {
               <Avatar
                 username={profile?.userName || userName}
                 size={72}
-                className="w-[4.5rem] h-[4.5rem] text-2xl font-bold shrink-0"
+                className="w-[4.5rem] h-[4.5rem] text-2xl font-semibold shrink-0"
               />
               <div className="flex flex-col gap-1">
-                <h1 className="text-xl font-bold tracking-tight text-fg">
+                <h1 className="text-xl font-semibold tracking-tight text-fg">
                   @{profile?.userName || userName}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">

@@ -31,14 +31,14 @@ export function Logo({
     <div
       aria-label="ExposeIt"
       className={cn(
-        "inline-flex items-center gap-2.5 font-display font-bold select-none tracking-tight",
+        "inline-flex items-center gap-2.5 font-display font-semibold select-none tracking-tight",
         className
       )}
       {...props}
     >
       <div
         className={cn(
-          "relative flex items-center justify-center rounded-[8px] bg-accent text-accent-fg shadow-xs",
+          "relative flex items-center justify-center rounded-[--radius-card] bg-accent text-accent-fg",
           iconSizes[size]
         )}
       >

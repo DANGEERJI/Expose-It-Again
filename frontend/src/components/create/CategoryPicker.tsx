@@ -59,7 +59,7 @@ export function CategoryPicker({
                 "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all select-none cursor-pointer",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 isSelected
-                  ? "bg-accent/15 border-accent text-accent font-semibold shadow-xs"
+                  ? "bg-accent/15 border-accent text-accent font-semibold"
                   : "bg-surface border-line text-fg-muted hover:border-line-strong hover:text-fg hover:bg-surface-2",
                 disabled && "opacity-50 cursor-not-allowed",
                 isMaxReached && !isSelected && "opacity-40 cursor-not-allowed"

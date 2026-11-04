@@ -23,9 +23,9 @@ export function AuthCard({
   className,
 }: AuthCardProps) {
   return (
-    <Card className={cn("w-full max-w-[26rem] mx-auto bg-surface border border-line shadow-sm", className)}>
+    <Card className={cn("w-full max-w-[26rem] mx-auto bg-surface border border-line", className)}>
       <CardHeader className="text-center pb-4">
-        <CardTitle className="text-2xl font-bold tracking-tight text-fg">
+        <CardTitle className="text-2xl font-semibold tracking-tight text-fg">
           {title}
         </CardTitle>
         <CardDescription className="text-sm text-fg-muted mt-1">
@@ -41,7 +41,7 @@ export function AuthCard({
             {footerText}{" "}
             <Link
               href={footerLinkHref}
-              className="text-accent hover:text-accent-hover font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent rounded-xs"
+              className="text-accent hover:text-accent-hover font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent rounded-[--radius-control]"
             >
               {footerLinkText}
             </Link>

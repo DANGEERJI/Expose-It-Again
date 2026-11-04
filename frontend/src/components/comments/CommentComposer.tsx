@@ -149,7 +149,7 @@ export function CommentComposer({
       {errorMessage && (
         <div
           role="alert"
-          className="mb-2 p-2 rounded-xs bg-danger/10 border border-danger/30 text-danger text-xs flex items-center gap-2"
+          className="mb-2 p-2 rounded-[--radius-control] bg-danger/10 border border-danger/30 text-danger text-xs flex items-center gap-2"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>

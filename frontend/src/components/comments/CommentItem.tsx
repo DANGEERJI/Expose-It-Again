@@ -190,9 +190,9 @@ export function CommentItem({
                 <div className="space-y-2 py-2">
                   <div className="flex items-center gap-2">
                     <Skeleton className="w-6 h-6 rounded-full" />
-                    <Skeleton className="w-24 h-3 rounded-xs" />
+                    <Skeleton className="w-24 h-3 rounded-[--radius-control]" />
                   </div>
-                  <Skeleton className="w-3/4 h-4 rounded-xs ml-8" />
+                  <Skeleton className="w-3/4 h-4 rounded-[--radius-control] ml-8" />
                 </div>
               ) : replies && replies.length > 0 ? (
                 replies.map((reply) => (

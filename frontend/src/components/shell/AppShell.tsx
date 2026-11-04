@@ -41,11 +41,13 @@ function RightRailSearch() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentQ = searchParams?.get("q") ?? "";
+  const [prevQ, setPrevQ] = React.useState(currentQ);
   const [value, setValue] = React.useState(currentQ);
 
-  React.useEffect(() => {
+  if (prevQ !== currentQ) {
+    setPrevQ(currentQ);
     setValue(currentQ);
-  }, [currentQ]);
+  }
 
   const updateSearch = React.useCallback(
     (newQuery: string) => {
@@ -219,7 +221,7 @@ export function AppShell({ children }: AppShellProps) {
           <Logo size="sm" href="/dashboard" />
           <Link
             href={profileHref}
-            className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-accent transition-all"
+            className="flex items-center gap-2 p-1 rounded-full hover:opacity-85 focus-visible:outline-2 focus-visible:outline-accent transition-opacity"
             aria-label={`Profile of ${username}`}
           >
             <Avatar username={username} size={28} />
@@ -468,7 +470,7 @@ export function AppShell({ children }: AppShellProps) {
           <Link
             href="/create"
             aria-label="Report issue"
-            className="w-11 h-11 -mt-4 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-md active:scale-95 transition-transform"
+            className="w-11 h-11 -mt-4 rounded-full bg-accent text-accent-fg flex items-center justify-center active:scale-95 transition-transform"
           >
             <Plus className="w-6 h-6 stroke-[2.5]" />
           </Link>

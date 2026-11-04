@@ -34,7 +34,7 @@ export function StateTooltip({
       role="tooltip"
       className={cn(
         "fixed pointer-events-none z-50 px-3 py-1.5 rounded-[--radius-control]",
-        "bg-surface-2/95 border border-line-strong text-fg shadow-xl backdrop-blur-xs",
+        "bg-surface border border-line text-fg shadow-[0_12px_40px_rgb(0_0_0_/_0.5)]",
         "transition-transform duration-75 ease-out select-none",
         className
       )}

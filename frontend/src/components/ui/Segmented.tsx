@@ -48,11 +48,11 @@ export function Segmented<T extends string = string>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex items-center justify-center font-medium rounded-[8px] transition-all duration-150 cursor-pointer",
+              "inline-flex items-center justify-center font-medium rounded-[--radius-control] transition-all duration-150 cursor-pointer",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               size === "sm" ? "px-2.5 py-1 text-xs gap-1.5" : "px-3.5 py-1.5 text-sm gap-2",
               isSelected
-                ? "bg-surface-3 text-fg shadow-xs font-semibold"
+                ? "bg-surface-3 text-fg font-semibold"
                 : "text-fg-muted hover:text-fg hover:bg-surface-3/50",
               option.disabled && "opacity-40 cursor-not-allowed pointer-events-none"
             )}

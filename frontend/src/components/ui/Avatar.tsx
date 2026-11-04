@@ -11,7 +11,7 @@ const sizeClasses: Record<number, string> = {
   28: "w-7 h-7 text-xs",
   36: "w-9 h-9 text-sm",
   48: "w-12 h-12 text-base font-semibold",
-  72: "w-[72px] h-[72px] text-2xl font-bold",
+  72: "w-[72px] h-[72px] text-2xl font-semibold",
 };
 
 export function Avatar({
@@ -33,7 +33,7 @@ export function Avatar({
         ...style,
       }}
       className={cn(
-        "rounded-full flex items-center justify-center font-medium select-none shrink-0 shadow-xs",
+        "rounded-full flex items-center justify-center font-medium select-none shrink-0",
         sizeClasses[size] || sizeClasses[36],
         className
       )}

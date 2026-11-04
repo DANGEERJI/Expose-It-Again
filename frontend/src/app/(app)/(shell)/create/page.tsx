@@ -11,7 +11,7 @@ export default function CreatePage() {
   return (
     <div className="w-full max-w-[40rem] mx-auto px-4 py-6 md:py-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">
           Report an issue
         </h1>
         <p className="text-sm text-fg-muted mt-1">

@@ -124,7 +124,7 @@ export function FilterSheet({
           <DialogPrimitive.Content
             aria-describedby="filter-sheet-description"
             className={cn(
-              "fixed z-50 bg-surface border-line shadow-2xl flex flex-col focus:outline-none",
+              "fixed z-50 bg-surface border-line shadow-[0_12px_40px_rgb(0_0_0_/_0.5)] flex flex-col focus:outline-none",
               // Mobile: Bottom sheet (< md, 85vh)
               "bottom-0 left-0 right-0 max-h-[85vh] rounded-t-[--radius-card] border-t",
               // Desktop & Tablet: Right drawer (>= md, 420px width)
@@ -245,7 +245,7 @@ export function FilterSheet({
                         className={cn(
                           "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
                           isSelected
-                            ? "text-fg font-semibold shadow-xs"
+                            ? "text-fg font-semibold"
                             : "bg-surface-2 border-line text-fg-muted hover:text-fg hover:border-line-strong"
                         )}
                       >
@@ -407,7 +407,7 @@ export function FilterSheet({
           <DialogPrimitive.Overlay className="fixed inset-0 z-60 bg-black/75 backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <DialogPrimitive.Content
             aria-describedby="map-dialog-description"
-            className="fixed left-1/2 top-1/2 z-60 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-xl max-h-[90vh] overflow-y-auto bg-surface border border-line rounded-[--radius-card] p-5 shadow-2xl focus:outline-none"
+            className="fixed left-1/2 top-1/2 z-60 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-xl max-h-[90vh] overflow-y-auto bg-surface border border-line rounded-[--radius-card] p-5 shadow-[0_12px_40px_rgb(0_0_0_/_0.5)] focus:outline-none"
           >
             <div className="flex items-center justify-between pb-3 border-b border-line mb-4">
               <DialogPrimitive.Title className="text-base font-semibold text-fg">

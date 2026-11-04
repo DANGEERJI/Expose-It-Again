@@ -18,8 +18,8 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
     <div className="min-h-screen w-full flex flex-col lg:flex-row bg-canvas text-fg">
       {/* Left Brand Panel (>= lg screens) */}
       <div className="hidden lg:flex lg:flex-1 relative bg-surface border-r border-line p-12 flex-col justify-between overflow-hidden">
-        {/* Ambient background glow */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(255,122,26,0.12)_0%,transparent_60%)] pointer-events-none" />
+
+
 
         <div className="relative z-10">
           <Logo href="/" size="lg" />

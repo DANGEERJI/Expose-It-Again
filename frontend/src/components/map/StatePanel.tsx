@@ -45,7 +45,7 @@ export function StatePanel({
       aria-label={`Selected state: ${stateName}`}
       className={cn(
         "w-full p-4 rounded-[--radius-card] bg-surface-2 border border-line-strong",
-        "shadow-xl flex flex-col gap-3 transition-all animate-in fade-in slide-in-from-bottom-2",
+        "shadow-[0_12px_40px_rgb(0_0_0_/_0.5)] flex flex-col gap-3 transition-all animate-in fade-in slide-in-from-bottom-2",
         className
       )}
     >

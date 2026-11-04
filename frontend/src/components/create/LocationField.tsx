@@ -159,8 +159,8 @@ export function LocationField({
             This location is outside India. Pick a location within India.
           </p>
         ) : resolvedState ? (
-          <p className="text-xs text-fg font-medium flex items-center gap-1">
-            <span className="text-accent">📍</span>
+          <p className="text-xs text-fg font-medium flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
             <span>{resolvedState.name}</span>
             <span className="text-fg-muted font-normal">
               ({value?.lat.toFixed(4)}, {value?.lon.toFixed(4)})

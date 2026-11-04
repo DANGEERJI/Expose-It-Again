@@ -29,29 +29,52 @@ export function FilterChips({
   onClearAll,
   className,
 }: FilterChipsProps) {
-  const [nearStateName, setNearStateName] = useState<string | null>(null);
+  const [resolved, setResolved] = useState<{
+    lat?: number;
+    lon?: number;
+    name: string | null;
+  }>({
+    lat: undefined,
+    lon: undefined,
+    name: null,
+  });
 
   useEffect(() => {
-    let active = true;
-    if (filters.lat !== undefined && filters.lon !== undefined) {
-      findStateByPoint(filters.lat, filters.lon)
-        .then((state) => {
-          if (active) {
-            setNearStateName(state?.name ?? null);
-          }
-        })
-        .catch(() => {
-          if (active) {
-            setNearStateName(null);
-          }
-        });
-    } else {
-      setNearStateName(null);
+    if (filters.lat === undefined || filters.lon === undefined) {
+      return;
     }
+    let active = true;
+    findStateByPoint(filters.lat, filters.lon)
+      .then((state) => {
+        if (active) {
+          setResolved({
+            lat: filters.lat,
+            lon: filters.lon,
+            name: state?.name ?? null,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setResolved({
+            lat: filters.lat,
+            lon: filters.lon,
+            name: null,
+          });
+        }
+      });
     return () => {
       active = false;
     };
   }, [filters.lat, filters.lon]);
+
+  const nearStateName =
+    filters.lat !== undefined &&
+    filters.lon !== undefined &&
+    resolved.lat === filters.lat &&
+    resolved.lon === filters.lon
+      ? resolved.name
+      : null;
 
   const chips: ChipItem[] = [];
 

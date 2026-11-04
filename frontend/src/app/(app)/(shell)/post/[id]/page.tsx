@@ -202,7 +202,7 @@ export default function PostDetailPage() {
         )}
       </div>
 
-      <div className="rounded-xs overflow-hidden border border-line">
+      <div className="rounded-[--radius-card] overflow-hidden border border-line">
         <LocationMiniMap
           lat={post.latitude}
           lon={post.longitude}

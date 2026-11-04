@@ -56,10 +56,10 @@ export function SortToggle({
             aria-checked={isSelected}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "px-3 py-1.5 text-xs font-medium rounded-[4px] transition-all duration-150",
+              "px-3 py-1.5 text-xs font-medium rounded-[--radius-control] transition-all duration-150",
               "focus-visible:outline-2 focus-visible:outline-accent",
               isSelected
-                ? "bg-surface text-accent font-semibold shadow-xs"
+                ? "bg-surface text-accent font-semibold"
                 : "text-fg-muted hover:text-fg hover:bg-surface-3/50"
             )}
           >
