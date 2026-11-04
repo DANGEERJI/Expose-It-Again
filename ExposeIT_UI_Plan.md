@@ -252,8 +252,8 @@ Why: the first Home build used a fixed 680 px feed strip plus fixed 240/320 px r
 - **Root font size stays 16 px** (no global scaling steps: they enlarged screens that must not change, such as the pick-state map). Fluidity comes from the grid, `clamp()` and `minmax()` values, not from scaling the root.
 - **App container:** `mx-auto w-full max-w-[120rem]` (it grows with the root font size). Page padding `clamp(1rem, 2vw, 2.5rem)`.
 - **Shell grid:** mobile single column + bottom bar; `md` icon rail (4.5rem) + main; `lg` full left rail (15rem) + main; `xl` (≥ 1280 px) adds the right rail `clamp(18rem, 22vw, 23rem)`. Main is always `minmax(0, 1fr)` (never a fixed width). Rails are sticky, `h-dvh`, scroll internally if needed.
-- **Feed:** header (search, sort, filter button) and chip row span the full main width. Cards sit in `display:grid; gap:1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr))` so the feed is 1 column on phones and narrow desktops and 2–4 columns on wide screens. Cards stretch to the column width and have equal heights per row.
-- **Search input** grows to fill the header; chips wrap onto multiple lines from `md` up (horizontal scroll only on mobile).
+- **Feed (v3 — X/Reddit/Instagram-web style single reading column, never a grid of boxes):** one centred column of width `clamp(36rem, 44vw, 46rem)` from `lg` (full width below `md`). From `lg` the column has `border-x border-line` and `min-h-dvh`. Posts are **rows separated by a hairline (`border-b border-line`)**, not boxed cards. The whole shell (left rail + feed + right rail) is centred as ONE group (`mx-auto justify-center`, `max-w-[90rem]`), so extra screen width becomes calm margins on both sides — like X, Reddit and Instagram on a big monitor — instead of stretched content. The right rail appears from `xl`.
+- **Search** lives in the right rail from `xl` and in the feed header (under the tabs) below `xl`; both write the same `q` URL param and only one is visible at a time (no duplicate requests). Chips wrap from `md` up (horizontal scroll only on mobile).
 - **Post detail:** content column `max-w-[56rem]`; from `1536px` the location card + actions move to a sticky right column next to the thread.
 - **Auth split layout:** both halves `flex-1`; form card `w-full max-w-[26rem]`. **Pick-state is FROZEN:** keep the map size/layout exactly as in the Phase 3 commit (`ui: phase 3`, screenshots in `docs/ui/p3/`). Do not apply the fluid rules to it except fixing a horizontal-scroll bug if one exists. (An earlier version of this rule enlarged the map and was reverted.)
 - **Verification matrix (every screen, every phase):** 360, 390, 768, 1024, 1280, 1366, 1536, 1920, 2560 px wide. No horizontal page scroll at any width; no element narrower than its content needs; nothing stuck to the left with empty space on the right.
@@ -278,7 +278,7 @@ Why: the first Home build used a fixed 680 px feed strip plus fixed 240/320 px r
 **Navigation**
 - **Mobile (< md):** top bar (logo, search/filter on Home) + **bottom tab bar** with 4 items: Home, Explore, Create (centre, accent filled circle), Profile. Bottom bar respects `env(safe-area-inset-bottom)`; content gets bottom padding so nothing hides behind it.
 - **Tablet (md–lg):** left rail, icons only (72 px), tooltips on hover/focus.
-- **Desktop (≥ lg):** left rail 240 px (logo, Home, Explore, Create button, Profile, user mini-card with Log out) · centre column fluid (Section 5.6: the feed is an auto-fill grid, not a fixed strip) · right rail fluid `clamp(18rem, 22vw, 23rem)` (sticky, shown from `xl` only): "Browse by state" top 5 states by `postCount` (links to `/dashboard?state=…`), category quick filters, small footer.
+- **Desktop (≥ lg):** left rail (15rem at `lg`, 17rem at `xl`): logo, nav items WITH labels (Home, Explore, Profile; active item bold with filled icon), a full-width pill **"Report an issue"** accent button, and at the bottom a user mini-card with a menu (Profile, Log out) · centre feed column per Section 5.6 (single column with side hairlines) · right rail `clamp(18rem, 22vw, 24rem)` (sticky, shown from `xl` only): search pill, panel "Browse by state" (top 5 states by `postCount`, links to `/dashboard?state=…`), panel "Categories" (quick filters), small footer. Panels are quiet: `bg-surface border border-line rounded-[--radius-card]`, list rows separated by hairlines.
 
 **URL filter schema (Home):** `/dashboard?q=pothole&state=IN-PB&cat=GARBAGE,WATER_SUPPLY&sort=latest&lat=30.77&lon=76.57&r=10`
 - `lib/filters.ts` exports `parseFilters(searchParams)` and `serializeFilters(filters)`. Invalid or unknown values are **dropped silently** (never crash). `sort` defaults: `relevance` if `q` else `latest`. `lat`/`lon` are accepted only together. `r` clamped to 0.1–100 (default 10).
@@ -344,20 +344,29 @@ Forbidden: user counts, "trusted by", testimonials, "government action", "verifi
 ### 8.4 App shell
 `(app)/layout.tsx` calls `useCurrentUser()`. While loading: shell skeleton (nav + empty content). On 401 the interceptor redirects; do not render a "not logged in" screen. Includes a visually-hidden "Skip to content" link.
 
-### 8.5 Home `/dashboard`
-Top to bottom in the centre column:
-1. **Header bar** (sticky below the app bar on mobile, top of column on desktop): `SearchInput` (placeholder "Search issues", clear button, 300 ms debounce, Enter applies immediately, `role="search"`), **Filters** button (shows an accent badge with the count of active filters), `SortToggle` (`Latest | Top`; disabled "Relevance" state is shown automatically when `q` is set: segmented control becomes `Relevance | Latest | Top`).
-2. **FilterChips** row (horizontally scrollable on mobile): one chip per active filter, each with ✕ that removes only that filter immediately (updates URL, refetches):
-   - `State: Punjab`, `Category: Garbage & Sanitation` (one chip per category), `Near: 10 km of 30.77, 76.57` (if the point resolves to a state, append its name), `Search: "pothole"`, plus **Clear all** when ≥ 2 chips. Chips are links of semantics `button` with `aria-label="Remove filter State: Punjab"`.
-3. **Feed**: list of `PostCard`s, infinite scroll (IntersectionObserver sentinel with `rootMargin 400px`), loading more shows 2 skeleton cards; end of list shows "You're all caught up".
+### 8.5 Home `/dashboard` (v3)
+Centre column, top to bottom:
+1. **Sticky header (SOLID):** row 1 — page title "Home" (on mobile the logo) on the left, **Filters** icon-button on the right with an accent count badge when filters are active. Row 2 — X-style **tabs** `Latest | Top` (equal width, text only, active = `text-fg` + 2 px accent underline, inactive `text-fg-muted`; when `q` is set a first tab `Relevance` appears and is the default). Below `xl` only, row 3 — the search pill input (placeholder "Search issues", clear button, 300 ms debounce, Enter applies immediately, `role="search"`); from `xl` the same input sits at the top of the right rail.
+2. **FilterChips** row inside the sticky header, only when chips exist: small quiet outline pills (`text-[13px]`, border `line`, ✕), one per active filter, each ✕ removes only that filter immediately (URL + refetch): `State: Punjab`, `Category: Garbage & Sanitation` (one per category), `Near: 10 km of 30.77, 76.57` (append the state name if the point resolves), `Search: "pothole"`, and a text button **Clear all** when ≥ 2 chips. `aria-label="Remove filter State: Punjab"`.
+3. **Feed:** `PostCard` rows (Section 8.6), infinite scroll (IntersectionObserver sentinel, `rootMargin 400px`), loading more shows 3 skeleton rows, end of list shows "You're all caught up".
 4. Empty/error states per Section 5.5. Empty with filters → "No issues match these filters" + "Clear filters".
 - The **FilterSheet**: right drawer (≥ md, 420 px) / bottom sheet (< md, 85 vh, drag handle, scrollable body, sticky footer with "Reset" and "Show results"). Sections: **State** (searchable list + "Pick on map" opens a dialog with `IndiaMap`; "All India" option), **Category** (multi-select chips with icons), **Location** (button "Use my location", button "Pick on map" opening a `LocationPicker` dialog, radius slider 1–100 km step 1 with live label; "Remove location" link), **Sort**. The sheet edits a local draft; "Show results" applies it to the URL (`push`).
 
-### 8.6 PostCard (compact)
-Layout (top to bottom): header row (Avatar 36, author name linking to `/u/<name>`, `·` timeAgo, right-aligned state badge `MapPin + stateName` when present) → title (`font-semibold text-lg`, 2-line clamp) → description (3-line clamp, `text-fg-muted`) → category badges → footer row: **Upvote** (icon + count, accent when active), **Comments** (icon + count), **Share** (copies link, toast "Link copied"; uses `navigator.share` when available).
-- The whole card is one link to `/post/<id>` (stretched-link pattern); footer buttons sit above the link layer and do not navigate.
-- Hover (desktop): border `line-strong`, background `surface-2`. `aria-label` on icon buttons. Counts use `Intl.NumberFormat` compact notation ≥ 1000.
-- Never show the full description, comments or a map in the card.
+### 8.6 PostCard — feed row (v3; the component keeps the name `PostCard`, the look changes completely)
+Anatomy (X-style: avatar column + content column), no card background, no shadow, no gradient:
+- Row: `px-4 py-3` (`sm:px-5`), `border-b border-line`, hover `bg-fg/[0.025]` (very subtle), 150 ms transition, `cursor-pointer`.
+- Left: Avatar 40 (36 on mobile). Right column (`min-w-0`), top to bottom:
+  1. **Meta line** `text-[13px] text-fg-muted`: **author** (`text-fg font-semibold`, link to the profile) · `timeAgo` (absolute time in `title`).
+  2. **Title** `text-[17px] font-semibold leading-snug text-fg`, 2-line clamp — this is the real `Link` (stretched-link overlay keeps the whole row clickable; the P6-00a behaviour must keep working).
+  3. **Description** `mt-1 text-[15px] leading-6 text-fg-muted`, 3-line clamp.
+  4. **Context line** `mt-2 text-[13px] text-fg-subtle`, `flex-wrap gap-x-3`: `MapPin` 14 px + state name · up to **two** categories as `● label` (8 px coloured dot + label in `fg-muted`; any further categories collapse into `+N`). No filled pills, no borders on these.
+  5. **Action row** `mt-2 -ml-2`: Upvote, Comments, Share as `h-9 min-w-9 px-2 rounded-full` buttons (icon 18 px + compact count, `tabular-nums`, colour `fg-subtle`). Hover: Upvote → `bg-accent-soft text-accent`; Comments/Share → `bg-surface-3 text-fg`. Upvote active = accent colour + filled icon. Spacing: `justify-between max-w-[22rem]`.
+- Interactive children (author link, the three buttons) sit above the overlay (`relative z-10`).
+- Never show the full description, comments or a map in the row. Counts use `Intl.NumberFormat` compact notation ≥ 1000. Icon buttons have `aria-label`.
+- Variant `compact` (Explore results, small lists): `py-2`, no Share, and a highlighted state with a 2 px accent left border.
+- The skeleton row mirrors this anatomy exactly (avatar circle, 4 text lines, action row).
+- Future media slot (when uploads exist): a block `rounded-xl border border-line overflow-hidden mt-3` between the description and the context line — no layout change needed.
+- Anti-"AI slop" rules for the whole app: one accent colour used only for primary actions, active states and the upvoted state; no decorative gradients/glows/shadows on app screens (the landing hero glow may stay); radii only on panels (`--radius-card`), inputs, buttons and pills — never on rows; at most two font weights per component; no emoji in UI chrome (use icons); consistent 18 px / 1.75 stroke icons.
 
 ### 8.7 Post detail `/post/[id]`
 - Sticky top bar with a back button (`router.back()`, fallback `/dashboard`) and title "Issue".
@@ -550,23 +559,42 @@ create (empty, valid with state hint, outside-India error, 429/server error), ex
 screenshot after the seed fix showing posts with comment counts. List every file name.
 ```
 
-### Phase 7 — Polish and QA
-- `P7-01` Accessibility pass (keyboard-only walkthrough of every flow, focus order, labels, contrast), fix findings.
-- `P7-02` Responsive audit at 320, 375, 768, 1024, 1280, 1536: no horizontal scroll, no overlap with the bottom bar.
-- `P7-03` Playwright smoke test (Section 11) and `npm run test:e2e` script.
-- `P7-04` Lighthouse (mobile, production build) for `/` and `/dashboard`; fix anything below targets.
-- `P7-05` Security headers in `next.config.ts`; `frontend/README.md` (run, env vars, structure, how to swap tiles).
-- `P7-06` Remove every leftover `console.log`, unused export, TODO without issue, and unused dependency.
+### Phase 7 — Feed and visual redesign (v3)
+Why: the auto-fill grid of boxed cards looked generic ("AI slop"). Social products people consider professional (X, Reddit, Instagram web) show posts as a single centred reading column of rows with hairline dividers, quiet metadata and a muted action row. Sections 5.6, 6, 8.5 and 8.6 describe the target; this phase implements it everywhere posts appear. Behaviour (filters, upvote optimism, click-through, infinite scroll, URL state) must not change.
+- `P7-00` Baseline: `git status`, `git log -3 --oneline`, `npm test` count, and "before" screenshots of Home (seeded data), Explore near, profile and post detail at 375/768/1280/1536/1920 saved as `docs/ui/p7/before-*.png`.
+- `P7-01` Shell v3 (5.6, 6): centred 3-column group (`max-w-[90rem]`), left rail with labelled nav + pill "Report an issue" + user mini-card menu, right rail from `xl` (search pill, "Browse by state" panel, "Categories" panel, footer), feed column with side hairlines; mobile bottom nav stays (solid).
+- `P7-02` Home header v3 (8.5): title + Filters icon-button with badge, `Latest | Top` tabs (+ `Relevance` when `q`), quiet chips row, search in the right rail from `xl` and under the tabs below `xl`, one shared `q` URL param, no duplicate requests.
+- `P7-03` `PostCard` row v3 (8.6) with matching skeleton and `compact` variant; delete the grid CSS and any grid-column logic.
+- `P7-04` Reuse the row on Explore results (compact), profile lists and the post detail header typography; restyle `CommentItem` visually only: no boxes, avatar column, hairline dividers, a 1 px vertical thread line connecting replies, actions in the same muted style. Nesting cap and behaviour unchanged.
+- `P7-05` Visual consistency sweep using the anti-slop rules at the end of 8.6: grep for gradients, glows, `shadow-*`, emoji used as icons, mixed radii and weights on app screens; fix them and list what was removed in a table (file, before, after). `/pick-state` stays frozen.
+- `P7-06` Tests: replace grid assertions; RTL tests for the row (max two category dots + `+N`, compact variant, click-through and upvote behaviour unchanged), tabs (Relevance only with `q`, switching updates `sort` in the URL with exactly one request), search in rail and header sharing `q`; Playwright assertions at 1280/1536/1920: the feed column is between 36rem and 46rem wide, the group is centred (left and right free space differ by ≤ 2 px), rails are visible from `xl`, no horizontal scroll, sticky header background alpha = 1, rows use `border-bottom` and `box-shadow: none`.
+- `P7-07` "After" screenshots with the same names/widths (`docs/ui/p7/after-*.png`) and a before/after table.
 Prompt:
 ```
-Read ExposeIT_UI_Plan.md (Sections 0, 10, 11, 12). Do ONLY Phase 7 (P7-01 … P7-06).
-Report: UI_REPORT_P7.md with the a11y findings table (found / fixed), Lighthouse numbers, Playwright output.
-Commit: "ui: phase 7".
+Read ExposeIT_UI_Plan.md (Sections 0, 5.2, 5.5, 5.6, 6, 8.5, 8.6, 8.7, 8.8, 10). Phases 0A–6 are committed. Do ONLY Phase 7 (P7-00 … P7-07), using exactly these IDs.
+Commit after every finished item ("ui: P7-0N <summary>"); final commit "ui: phase 7". Brand is "ExposeIt". Raw output only, NOT RUN where applicable, never print .env.
+Do not touch backend files and do not change /pick-state. Behaviour must not change: URL filters, optimistic upvote, whole-row click-through, infinite scroll,
+solid sticky bars. Gates: npm run lint (0 warnings), npm run build, npm test (count must grow). Report: UI_REPORT_P7.md (table first:
+ID | required | DONE/PARTIAL/NOT DONE/NOT RUN | file:line proof) with before/after screenshots at 375/768/1280/1536/1920 and the "removed styles" table from P7-05.
+```
+
+### Phase 8 — Polish and QA
+- `P8-01` Accessibility pass (keyboard-only walkthrough of every flow, focus order, labels, contrast), fix findings.
+- `P8-02` Responsive audit at 320, 375, 768, 1024, 1280, 1536: no horizontal scroll, no overlap with the bottom bar.
+- `P8-03` Playwright smoke test (Section 11) and `npm run test:e2e` script.
+- `P8-04` Lighthouse (mobile, production build) for `/` and `/dashboard`; fix anything below targets.
+- `P8-05` Security headers in `next.config.ts`; `frontend/README.md` (run, env vars, structure, how to swap tiles).
+- `P8-06` Remove every leftover `console.log`, unused export, TODO without issue, and unused dependency.
+Prompt:
+```
+Read ExposeIT_UI_Plan.md (Sections 0, 10, 11, 12). Do ONLY Phase 8 (P8-01 … P8-06).
+Report: UI_REPORT_P8.md with the a11y findings table (found / fixed), Lighthouse numbers, Playwright output.
+Commit: "ui: phase 8".
 ```
 
 ---
 
-## 13. Final checklist (after Phase 7, the user sends the whole project without `.env`)
+## 13. Final checklist (after Phase 8, the user sends the whole project without `.env`)
 - Every phase report exists and every ID has `file:line` proof.
 - `npm run lint`, `npm run build`, `npm test`, `npm run test:e2e`, `mvnw test`, `mvnw test -Pintegration` all pass (raw output).
 - No `localStorage` identity, no `any`, no `dangerouslySetInnerHTML`, no unpkg/CDN images, no mock data, no secrets.
