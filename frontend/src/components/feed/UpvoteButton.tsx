@@ -45,19 +45,19 @@ export function UpvoteButton({
       aria-label={likedByMe ? "Remove upvote" : "Upvote"}
       aria-pressed={likedByMe}
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[--radius-control] text-xs font-semibold select-none transition-colors",
+        "inline-flex items-center gap-1.5 h-9 min-w-9 px-2 rounded-full text-xs tabular-nums select-none transition-colors cursor-pointer",
         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
         likedByMe
-          ? "bg-accent/15 text-accent hover:bg-accent/25"
-          : "bg-surface-2 text-fg-muted hover:text-fg hover:bg-surface-3",
+          ? "text-accent hover:bg-accent-soft font-semibold"
+          : "text-fg-subtle hover:text-accent hover:bg-accent-soft",
         upvoteMutation.isPending && "opacity-70 cursor-not-allowed",
         className
       )}
     >
       <ArrowBigUp
         className={cn(
-          "w-4 h-4 transition-transform",
-          likedByMe && "fill-accent text-accent"
+          "w-[18px] h-[18px] transition-transform",
+          likedByMe ? "fill-accent text-accent" : "text-fg-subtle"
         )}
       />
       <span>{countDisplay}</span>

@@ -52,12 +52,12 @@ export function ShareButton({ postId, title, className }: ShareButtonProps) {
       onClick={handleShare}
       aria-label="Share issue"
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[--radius-control] text-xs font-medium text-fg-muted hover:text-fg bg-surface-2 hover:bg-surface-3 transition-colors select-none",
+        "inline-flex items-center gap-1.5 h-9 min-w-9 px-2 rounded-full text-xs text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors select-none cursor-pointer",
         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
         className
       )}
     >
-      <Share2 className="w-3.5 h-3.5" />
+      <Share2 className="w-[18px] h-[18px]" />
       <span>Share</span>
     </button>
   );
