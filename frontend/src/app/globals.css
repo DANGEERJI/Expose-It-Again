@@ -23,7 +23,11 @@
   --radius-card: 14px;
   --radius-control: 10px;
 }
-:root { color-scheme: dark; }
+:root {
+  color-scheme: dark;
+  --radius-card: 14px;
+  --radius-control: 10px;
+}
 html { background: var(--color-canvas); color: var(--color-fg); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

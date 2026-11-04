@@ -208,4 +208,29 @@ describe("PostCard component (P6-00a)", () => {
     expect(linkClickSpy).not.toHaveBeenCalled();
     linkClickSpy.mockRestore();
   });
+
+  it("applies Card v4 tokens, border radius, zero shadow, hover classes and 70ch description limit (P7B-05)", () => {
+    render(<PostCard post={mockPost} />);
+
+    const article = screen.getByRole("article");
+    // Card v4: rounded-[--radius-card], bg-surface, border border-line, shadow-none
+    expect(article.className).toContain("rounded-[--radius-card]");
+    expect(article.className).toContain("bg-surface");
+    expect(article.className).toContain("border-line");
+    expect(article.className).toContain("shadow-none");
+
+    // Hover classes
+    expect(article.className).toContain("hover:bg-surface-2");
+    expect(article.className).toContain("hover:border-line-strong");
+    expect(article.className).toContain("hover:-translate-y-[1px]");
+    expect(article.className).toContain("motion-reduce:hover:translate-y-0");
+
+    // Description capped at 70ch
+    const desc = screen.getByText(/Streetlights have been out for two weeks/i);
+    expect(desc.className).toContain("max-w-[70ch]");
+
+    // Action row hairline separator
+    const actionRow = article.querySelector(".border-t.border-line\\/60");
+    expect(actionRow).not.toBeNull();
+  });
 });

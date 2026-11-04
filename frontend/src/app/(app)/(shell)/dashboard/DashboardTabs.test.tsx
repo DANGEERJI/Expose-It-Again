@@ -109,4 +109,30 @@ describe("Dashboard Tabs (P7-06)", () => {
     expect(mockUpdateFilter).toHaveBeenCalledTimes(1);
     expect(mockUpdateFilter).toHaveBeenCalledWith("sort", "top");
   });
+
+  it("renders header content aligned to card column with solid background (P7B-05)", () => {
+    vi.spyOn(filtersHook, "useFeedFilters").mockReturnValue({
+      filters: { sort: "latest" },
+      setFilters: mockSetFilters,
+      updateFilter: mockUpdateFilter,
+      removeFilter: mockRemoveFilter,
+      clearAllFilters: mockClearAllFilters,
+    });
+
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    // Sticky header container spans full center area with solid bg
+    const stickyHeader = container.querySelector(".sticky.z-30");
+    expect(stickyHeader?.className).toContain("bg-canvas");
+    expect(stickyHeader?.className).toContain("border-b");
+
+    // Inner header content aligned with card column max-w-[min(100%,clamp(34rem,46vw,56rem))]
+    const innerHeader = stickyHeader?.querySelector(".mx-auto");
+    expect(innerHeader?.className).toContain("max-w-[min(100%,clamp(34rem,46vw,56rem))]");
+    expect(innerHeader?.className).toContain("px-3");
+  });
 });
