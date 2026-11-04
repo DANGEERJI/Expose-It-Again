@@ -37,7 +37,7 @@ function ExploreContent() {
   };
 
   return (
-    <div className="w-full max-w-[85rem] mx-auto px-4 py-6 md:py-8 flex flex-col gap-6">
+    <div className="w-full px-4 sm:px-6 py-6 md:py-8 flex flex-col gap-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -73,7 +73,7 @@ export default function ExplorePage() {
   return (
     <Suspense
       fallback={
-        <div className="w-full max-w-[85rem] mx-auto px-4 py-8 flex flex-col gap-6">
+        <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-6">
           <Skeleton className="h-10 w-48 rounded-[--radius-btn]" />
           <Skeleton className="h-[400px] w-full rounded-[--radius-card]" />
         </div>

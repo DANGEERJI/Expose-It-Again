@@ -125,7 +125,7 @@ export default function UserProfilePage() {
   const allPosts = postsData?.pages.flatMap((page) => page.content) || [];
 
   return (
-    <div className="w-full max-w-[48rem] mx-auto px-4 py-6 md:py-8 flex flex-col gap-6">
+    <div className="w-full max-w-[min(100%,clamp(34rem,46vw,56rem))] mx-auto px-3 sm:px-6 py-4 md:py-6 flex flex-col gap-6">
       {/* Profile Header */}
       <div className="p-6 rounded-[--radius-card] bg-surface-2 border border-line">
         {isProfileLoading ? (
@@ -201,7 +201,7 @@ export default function UserProfilePage() {
         </div>
 
         {isPostsLoading ? (
-          <div>
+          <div className="flex flex-col gap-3 sm:gap-4">
             <PostCardSkeleton />
             <PostCardSkeleton />
           </div>
@@ -218,14 +218,14 @@ export default function UserProfilePage() {
             onAction={isOwnProfile ? () => router.push("/create") : undefined}
           />
         ) : (
-          <div className="flex flex-col border-t border-line">
+          <div className="flex flex-col gap-3 sm:gap-4">
             {allPosts.map((post) => (
               <PostCard key={post.id} post={post} />
             ))}
 
             {/* Load more button */}
             {hasNextPage && (
-              <div className="py-4 flex justify-center border-b border-line">
+              <div className="py-4 flex justify-center">
                 <Button
                   type="button"
                   variant="secondary"

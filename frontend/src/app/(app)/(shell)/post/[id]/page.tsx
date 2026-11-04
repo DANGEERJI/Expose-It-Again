@@ -126,7 +126,7 @@ export default function PostDetailPage() {
     return (
       <div className="min-h-screen pb-16">
         {topBar}
-        <div className="w-full max-w-(--breakpoint-2xl) mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="w-full max-w-[64rem] mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <Skeleton className="w-10 h-10 rounded-full" />
@@ -232,7 +232,7 @@ export default function PostDetailPage() {
     <div className="min-h-screen pb-16">
       {topBar}
 
-      <main className="w-full max-w-(--breakpoint-2xl) mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="w-full max-w-[64rem] mx-auto p-4 sm:p-6 lg:p-8">
         {/* Responsive Grid: Section 5.6 fluid 2-column layout on 2xl */}
         <div className="grid grid-cols-1 2xl:grid-cols-[1fr_24rem] gap-8 items-start">
           {/* Main Column */}
