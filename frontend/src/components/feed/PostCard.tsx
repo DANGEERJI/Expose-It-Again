@@ -58,10 +58,13 @@ export const PostCard = memo(function PostCard({
       aria-labelledby={`post-title-${post.id}`}
       onClick={handleCardClick}
       className={cn(
-        "relative group w-full px-4 py-3 sm:px-5 border-b border-line hover:bg-fg/[0.025] transition-colors duration-150 cursor-pointer flex gap-3 sm:gap-4 select-text",
-        isCompact && "py-2",
+        "relative group w-full p-4 sm:p-5 rounded-[--radius-card] bg-surface border border-line shadow-none transition-all duration-150 ease-out cursor-pointer flex gap-3 sm:gap-4 select-text",
+        "[@media(hover:hover)]:hover:bg-surface-2 [@media(hover:hover)]:hover:border-line-strong [@media(hover:hover)]:hover:-translate-y-[1px]",
+        "active:translate-y-0 active:bg-surface-3",
+        "motion-reduce:hover:translate-y-0 motion-reduce:transition-none",
+        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-canvas focus-within:outline-none",
+        isCompact && "py-2 px-3 sm:px-4",
         isHighlighted && "border-l-2 border-l-accent",
-        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-canvas",
         className
       )}
     >
@@ -104,7 +107,7 @@ export const PostCard = memo(function PostCard({
         {/* 2. Title (2-line clamp) - contains the real Link with stretched-link pseudo-overlay */}
         <h2
           id={`post-title-${post.id}`}
-          className="mt-0.5 text-[17px] font-semibold leading-snug text-fg line-clamp-2"
+          className="mt-1 text-[17px] font-semibold leading-snug text-fg line-clamp-2"
         >
           <Link
             href={`/post/${post.id}`}
@@ -115,13 +118,13 @@ export const PostCard = memo(function PostCard({
           </Link>
         </h2>
 
-        {/* 3. Description (3-line clamp) */}
-        <p className="relative z-0 mt-1 text-[15px] leading-6 text-fg-muted line-clamp-3 select-text">
+        {/* 3. Description (3-line clamp, capped at max-w-[70ch]) */}
+        <p className="relative z-0 mt-2 text-[15px] leading-6 text-fg-muted line-clamp-3 select-text max-w-[70ch]">
           {post.description}
         </p>
 
         {/* 4. Context line: MapPin + State Name · up to two categories as ● label (+N) */}
-        <div className="relative z-0 mt-2 text-[13px] text-fg-subtle flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="relative z-0 mt-3 text-[13px] text-fg-subtle flex flex-wrap items-center gap-x-3 gap-y-1">
           {stateBadge && (
             <span className="inline-flex items-center gap-1 text-fg-subtle">
               <MapPin className="w-3.5 h-3.5 shrink-0 text-fg-subtle" />
@@ -155,8 +158,8 @@ export const PostCard = memo(function PostCard({
           )}
         </div>
 
-        {/* 5. Action row (mt-2 -ml-2, relative z-10) */}
-        <div className="relative z-10 mt-2 -ml-2 flex items-center justify-between max-w-[22rem]">
+        {/* 5. Action row (mt-3 pt-2 border-t border-line/60, relative z-10) */}
+        <div className="relative z-10 mt-3 pt-2 border-t border-line/60 -ml-2 flex items-center justify-between max-w-[22rem]">
           {/* Upvote */}
           <UpvoteButton
             postId={post.id}

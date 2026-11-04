@@ -243,11 +243,11 @@ function DashboardContent() {
         onApply={(draft) => setFilters(draft, { push: true })}
       />
 
-      {/* 3. Feed Content / States */}
-      <div className="w-full">
+      {/* 3. Feed Content / States: container width: min(100%, clamp(34rem, 46vw, 56rem)) centered with gutters */}
+      <div className="w-full max-w-[min(100%,clamp(34rem,46vw,56rem))] mx-auto px-3 sm:px-6 py-4">
         {/* Loading Skeletons */}
         {isLoading && (
-          <div>
+          <div className="flex flex-col gap-3 sm:gap-4">
             <PostCardSkeleton />
             <PostCardSkeleton />
             <PostCardSkeleton />
@@ -308,9 +308,9 @@ function DashboardContent() {
           </div>
         )}
 
-        {/* Post Rows List */}
+        {/* Post Cards List */}
         {!isLoading && !isError && allPosts.length > 0 && (
-          <div>
+          <div className="flex flex-col gap-3 sm:gap-4">
             {allPosts.map((post) => (
               <PostCard key={post.id} post={post} />
             ))}
@@ -326,7 +326,7 @@ function DashboardContent() {
 
             {/* End of list indicator */}
             {!hasNextPage && (
-              <div className="py-8 text-center select-none border-t border-line">
+              <div className="py-8 text-center select-none">
                 <p className="text-xs font-medium text-fg-subtle">
                   You&apos;re all caught up
                 </p>
@@ -346,7 +346,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div>
+        <div className="w-full max-w-[min(100%,clamp(34rem,46vw,56rem))] mx-auto px-3 sm:px-6 py-4 flex flex-col gap-3 sm:gap-4">
           <PostCardSkeleton />
           <PostCardSkeleton />
           <PostCardSkeleton />
