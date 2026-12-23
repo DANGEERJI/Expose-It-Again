@@ -1,6 +1,53 @@
-.env
-*.env
-.idea/
+# Dependencies
+node_modules/
+
+# Build & framework output
+.next/
+out/
+build/
+dist/
+target/
+*.class
+
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# IDE & editor files
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+
+# Local data volumes & temp/scratch files
+data/
+pgdata/
+esdata/
+redisdata/
+kafkadata/
+*.tmp
+*.temp
+*.bak
+scratch/
+
+# Project-specific local files
 tools/geo/raw/
 tools/.seed-state.json

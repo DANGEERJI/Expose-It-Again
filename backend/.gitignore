@@ -31,3 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment & logs ###
+.env
+.env.*
+!.env.example
+*.log
+*.class
+
+### OS ###
+.DS_Store
+Thumbs.db
