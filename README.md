@@ -2,16 +2,7 @@
 
 **Report, map, and discuss civic issues across India.**
 
-![Java 25](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot 4.0.5](https://img.shields.io/badge/Spring%20Boot-4.0.5-6DB33F?logo=springboot&logoColor=white)
-![Next.js 16.2.4](https://img.shields.io/badge/Next.js-16.2.4-000000?logo=nextdotjs&logoColor=white)
-![React 19.2.4](https://img.shields.io/badge/React-19.2.4-61DAFB?logo=react&logoColor=000)
-![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
-![Elasticsearch](https://img.shields.io/badge/Elasticsearch-005571?logo=elasticsearch&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
-![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-231F20?logo=apachekafka&logoColor=white)
+`Java 25` · `Spring Boot 4.0.5` · `Next.js 16.2.4` · `React 19.2.4` · `TypeScript 5` · `Tailwind CSS 4` · `PostgreSQL` · `Elasticsearch` · `Redis` · `Apache Kafka`
 
 ---
 
@@ -19,7 +10,6 @@
 
 - [Overview](#overview)
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
 - [Project Structure](#project-structure)
@@ -58,28 +48,6 @@ ExposeIt lets authenticated users pin issues to exact coordinates within India (
 | **Async Event Pipeline** | Built | Kafka-backed like and comment event consumers updating Redis/Elasticsearch counts, plus reconciliation jobs and startup Elasticsearch reindexing. |
 | **Media File Uploads** | Planned | Backend `PostCreateRequest` accepts up to 10 `https://` `mediaFiles` URLs, but object storage / upload UI is not implemented yet. |
 | **Admin Moderation UI** | Planned | Spring Security restricts `/api/admin/**` to `ROLE_ADMIN`, but no admin moderation endpoints or dashboard UI exist yet. |
-
----
-
-## Screenshots
-
-All screenshots are stored under [`docs/ui/`](docs/ui/).
-
-| Login | State Picker |
-| :---: | :---: |
-| ![Login screen with split layout](docs/ui/p2/login-clean-1280.png) | ![Interactive India state picker map shaded by issue count](docs/ui/p3/pick-state-shaded-1280.png) |
-
-| Home Feed | Issue Detail & Mini-Map |
-| :---: | :---: |
-| ![Full-bleed Home feed with rounded issue cards](docs/ui/p7b/after-home-1280.png) | ![Issue detail page with dark OpenStreetMap mini-map](docs/ui/p7b/after-post-detail-1280.png) |
-
-| Nested Comment Threads | Explore (Near a Place) |
-| :---: | :---: |
-| ![Threaded comments with capped visual nesting](docs/ui/p5/thread-nesting-cap-1280.png) | ![Explore nearby issues with Leaflet map and radius slider](docs/ui/p7b/after-explore-near-1280.png) |
-
-| Explore (By State) |
-| :---: |
-| ![Explore issues by state choropleth map and searchable state list](docs/ui/p6/explore-state-1280.png) |
 
 ---
 
@@ -159,13 +127,12 @@ Expose-It-Again/
 │       │   └── (dev)/ui-kit/         # Component gallery (404 in production)
 │       ├── components/               # UI primitives, shell, feed, map/leaflet, comments, create, explore, landing, auth
 │       └── lib/                      # Axios client, React Query hooks, API helpers, Zod schemas, geo utilities
-├── docs/ui/                          # Captured UI screenshots across viewports
 ├── tools/
 │   ├── geo/
 │   │   ├── DATA_SOURCES.md           # Geo dataset source & boundary disclaimer
 │   │   └── prepare-geo.mjs           # Regenerates backend & frontend India GeoJSON files
 │   ├── seed-dev-data.mjs             # Resumable dev data seeder (users, posts, threaded comments)
-│   └── verify-*.mjs / capture-*.mjs  # Playwright layout verification & screenshot scripts
+│   └── verify-*.mjs / capture-*.mjs  # Playwright layout verification & tooling scripts
 ├── .env.example                      # Root backend env template
 └── README.md
 ```
